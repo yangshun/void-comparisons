@@ -1,6 +1,6 @@
 # 12. Markdown & content
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Note:** Every claim that Void lacks something was checked by searching `packages/` and `docs/`; the search terms are listed in each section.
 
@@ -8,7 +8,7 @@
 
 ## At a glance
 
-- **Markdown is a Void strength.** Markdown pages work in all 4 adapters, with Shiki dual-theme highlighting, containers, a TOC, a `@void/md/pages` index and auto-prerendering. The gap is MDX-style server-rendered components (Markdown components must be hydrated islands) and the lack of a plugin hook.
+- **Markdown is a Void strength.** Markdown pages work in all 4 adapters, with Shiki dual-theme highlighting, containers, a TOC, a `@void/md/pages` index and auto-prerendering. Image attributes can set `width` and `height` (`![Photo](/photo.png){width=640 height=360}`) so the page does not shift while the image loads. The gap is MDX-style server-rendered components (Markdown components must be hydrated islands) and the lack of a plugin hook.
 
 ## Gap list
 

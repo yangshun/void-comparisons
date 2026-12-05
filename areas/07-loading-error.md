@@ -1,6 +1,6 @@
 # 7. Loading & error states
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default)
 
@@ -12,9 +12,9 @@
   - `useNavigation()` returns `{ state: 'idle'|'loading'|'submitting', location, method }` in all four adapters.
   - React navigations run inside transitions.
   - Deferred props carry their own pending and error state: React uses `Suspense`/`use()`; Vue, Svelte and Solid get `{ loading, value, error }`.
-  - Forms expose `pending`. `Link` sets `data-void-pending` while its destination loads.
+  - Forms expose `pending`. `Link` sets `data-void-pending` while its destination loads, and `useLinkStatus()` plus `Link` children expose `pending` (with `current` and `active`) in all four adapters.
   - Missing: a route-level pending component (Next.js, TanStack Start), pending delay/min-duration (TanStack Start, Nuxt) and a built-in progress bar (Nuxt).
-- **Error and 404 UI render inside the app.** `pages/_error` and `pages/_not-found` (any directory; the nearest one wins) receive `{ status, message }` and keep the surrounding layouts, in all four adapters (`docs/guide/pages-routing/errors.md`).
+- **Error and 404 UI render inside the app.** `pages/_error` and `pages/_not-found` (any directory; the nearest one wins) receive `{ status, message }` and keep the surrounding layouts, including named layouts, in all four adapters (`docs/guide/pages-routing/errors.md`). A companion may export only `head()` to set the title. `layout = false` renders the error on its own.
   - A loader or SSR failure, and an `HTTPException` from a loader or from middleware on a page GET/HEAD, render that component. `404` selects `_not-found`. Client navigations receive a page object and commit it in place.
   - Without a matching component, Void still serves `public/500.html` or the built-in page. A custom `500.html` is HTML for every failing request, including `/api/*`.
   - Client render errors are caught by each adapter's `PageErrorBoundary`, which renders the same `_error` component. Event handlers and detached async work are not.
@@ -78,7 +78,7 @@
 
 | Framework | Global navigation state | Per-link pending | Mutation pending | Built-in progress UI |
 |---|---|---|---|---|
-| **Void** | `useNavigation()` → `{ state, location, method }` (React, Vue, Svelte, Solid) | **`data-void-pending`** on every link to the in-flight destination (path, query, hash and method), including during `router.refresh()` (`pages/link.ts`). Not a render prop. | `form.pending`; React `useFormStatus`; `useNavigation().state === 'submitting'` | none |
+| **Void** | `useNavigation()` → `{ state, location, method }` (React, Vue, Svelte, Solid) | **`data-void-pending`** on every link to the in-flight destination (path, full query, hash and method), including during `router.refresh()` (`pages/link.ts`). **`useLinkStatus()`** returns `{ current, active, pending }`, and `Link` children read the same object, in all four adapters. | `form.pending`; React `useFormStatus`; `useNavigation().state === 'submitting'` | none |
 | **Next.js** | none (wrap `router.push` in `useTransition`) | **`useLinkStatus()` → `{ pending }`**: skipped if already prefetched; only the last-clicked link | `useActionState`, `useFormStatus` | none |
 | **React Router** | `useNavigation()` (state, location, formData…), `useFetchers()` | **`NavLink` `isPending` / `.pending` class** | `fetcher.state` | none |
 | **TanStack Start** | `useRouterState()`; `router.subscribe` events (`onBeforeNavigate` → … → `onRendered`) | **`<MatchRoute pending>`** | server-fn calls are BYO | none |
@@ -87,7 +87,7 @@
 | **SolidStart** | `useIsRouting()` | none | `useSubmission(s)` | none |
 | **Astro** | ClientRouter events (`astro:before-preparation` / `after-preparation`, overridable `loader()`) | none | — | none |
 
-**Void gap:** partial. Missing: a built-in progress indicator (Differentiator: Nuxt). Link pending state is `data-void-pending` in all four adapters. The global hook is at parity, so Vue, Svelte and Solid users get the React Router-shaped API their single-library peers lack.
+**Void gap:** partial. Missing: a built-in progress indicator (Differentiator: Nuxt). Link status (`current`, `active`, `pending`) is a hook and a `Link` children render in all four adapters, which Next.js (`useLinkStatus`, pending only) and React Router (`NavLink` `isPending`) do not share across UI libraries. The global hook is at parity.
 
 ### Section-level loading and error states (deferred/streamed data)
 
@@ -108,7 +108,7 @@
 
 | Framework | Per-route / segment convention | Component-level boundary | Root / global | What is caught | Server error during client navigation | Reset / retry |
 |---|---|---|---|---|---|---|
-| **Void** | **`_error` / `_not-found`** in any `pages/` directory. The nearest file wins and surrounding layouts stay. A layout failure uses a component outside that layout. A failing error component tries an outer one, then the built-in page (`docs/guide/pages-routing/errors.md`, `pages/boundary-plans.ts`). Boundaries have no `.server` companion, actions or `layout` export, and they are not routes. | Each adapter wraps the page in `PageErrorBoundary` (React class, Vue `onErrorCaptured`, Svelte `<svelte:boundary>`, Solid `<ErrorBoundary>`), which renders the same `_error` with `{ status, message }`. | Root `_error` / `_not-found`. If none match: `public/500.html` or the built-in page (dev overlay on the built-in 500). API-only and custom-SSR apps still get Hono's text 500 (`app.onError` is installed for Pages apps). | Loader and SSR render failures, `HTTPException` from a loader or from middleware on a page GET/HEAD, and client render errors. Boundary-category action errors (`VoidActionError`) are thrown into `PageErrorBoundary`. Call-site statuses stay on the form. Event handlers and detached async work are not caught. | The server returns an `X-VoidPages` page object whose component is the boundary. The client commits it in place. A response without that header still does `location.href`. | `useRouter().refresh()` re-runs the loader. No reset that skips the request. Error responses are `Cache-Control: no-store`. |
+| **Void** | **`_error` / `_not-found`** in any `pages/` directory. The nearest file wins and surrounding layouts stay. A layout failure uses a component outside that layout. A failing error component tries an outer one, then the built-in page (`docs/guide/pages-routing/errors.md`, `pages/boundary-plans.ts`). Boundaries are not routes and have no loader, actions or `layout` export. A companion may export only `head()` (`_error.server.ts`, `_not-found.server.ts`). | Each adapter wraps the page in `PageErrorBoundary` (React class, Vue `onErrorCaptured`, Svelte `<svelte:boundary>`, Solid `<ErrorBoundary>`), which renders the same `_error` with `{ status, message }`. | Root `_error` / `_not-found`. If none match: `public/500.html` or the built-in page (dev overlay on the built-in 500). API-only and custom-SSR apps still get Hono's text 500 (`app.onError` is installed for Pages apps). | Loader and SSR render failures, `HTTPException` from a loader or from middleware on a page GET/HEAD, and client render errors. Boundary-category action errors (`VoidActionError`) are thrown into `PageErrorBoundary`. Call-site statuses stay on the form. Event handlers and detached async work are not caught. | The server returns an `X-VoidPages` page object whose component is the boundary. The client commits it in place. A response without that header still does `location.href`. | `useRouter().refresh()` re-runs the loader. No reset that skips the request. Error responses are `Cache-Control: no-store`. |
 | **Next.js** | **`error.js`** (client component) wraps `loading`, `not-found`, `page` and nested layouts, not its own layout | **`catchError(fallback)`** (stable 16.3); doesn't catch `redirect`/`notFound`; clears on navigation | **`global-error.js`**: replaces the root layout, renders its own `<html>/<body>`, no `metadata` | Render, Server Components, `startTransition`; not event handlers or async callbacks | Rendered in place under layouts | **`retry()`** re-fetches and re-renders (stable 16.3); `reset()` clears without re-fetching |
 | **React Router** | **`ErrorBoundary`** export; the nearest ancestor renders in place of the route component; parents stay | `<Await errorElement>` | Root `ErrorBoundary` inside `Layout` (minimal built-in if `Layout` throws) | Loaders, actions, middleware, render, `headers`, `links`, `meta` | Rendered in the boundary (sanitized) | none (navigate / revalidate) |
 | **TanStack Start** | **`errorComponent({ error, reset })`**: route → parent → router `defaultErrorComponent` | `CatchBoundary`, `CatchNotFound` | Root route `errorComponent` (inside `shellComponent`) | `validateSearch`, `params.parse`, `beforeLoad`, `loader`, render | In place | **`reset()`**; loader errors need `router.invalidate()` |

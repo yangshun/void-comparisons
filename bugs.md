@@ -1,6 +1,6 @@
 # Bugs and hazards found in Void's source
 
-Found while comparing Void with the other frameworks. When a bug is fixed, its row is removed. Re-checked against [`b73d577`](https://github.com/voidzero-dev/void/commit/b73d5776e3ba546100098fa0984282fae3f2ed28) (1.12.0 plus 6 commits on `main`, 2026-11-26); every row below is still present. The row on client errors after a deploy was removed: navigations now reload when the server runs another build (see [Build and deploy](areas/13-build-deploy.md)).
+Found while comparing Void with the other frameworks. When a bug is fixed, its row is removed. Re-checked against [`88e9a567`](https://github.com/voidzero-dev/void/commit/88e9a5673e0457c63a624746844bc513956d5611) (1.13.1 plus 16 commits on `main`, 2026-12-04); every row below is still present. The row on client errors after a deploy was removed: navigations now reload when the server runs another build (see [Build and deploy](areas/13-build-deploy.md)).
 
 These are separate from feature gaps. Every row was found by a comparison agent and cites the file it comes from. **Double-checked** marks the ones then confirmed a second time by reading the code directly.
 

@@ -12,7 +12,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 
 | Framework | Version documented | Notes |
 |---|---|---|
-| Void | 1.12.0 | Docs plus `packages/` source, read on `main` 6 commits after the 1.12.0 release. Two of those commits matter here and are not in a release yet: deploy recovery (skew protection for navigations) and the lint config in Vite+ starters |
+| Void | 1.13.1 | Docs plus `packages/` source, read on `main` 16 commits after the 1.13.1 release. Those commits do not change a gap here. 1.13.0 and 1.13.1 add typed page queries, link status, Open Graph images, error-page titles, a scroll-restoration switch, Vue `appSetup`, and Node/Bun asset precompression |
 | Next.js | 16.4 stable | App Router only; a few 16.5-canary items are flagged |
 | React Router | 8.x | Framework mode only |
 | TanStack Start | 1.169+ (first stable) | React flavor; gaps in the Solid flavor are noted |
@@ -23,7 +23,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 
 | Framework | Repo and paths read | Commit (date) |
 |---|---|---|
-| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`b73d5776e3ba546100098fa0984282fae3f2ed28`](https://github.com/voidzero-dev/void/commit/b73d5776e3ba546100098fa0984282fae3f2ed28) (2026-11-26) |
+| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`88e9a5673e0457c63a624746844bc513956d5611`](https://github.com/voidzero-dev/void/commit/88e9a5673e0457c63a624746844bc513956d5611) (2026-12-04) |
 | Next.js | [vercel/next.js](https://github.com/vercel/next.js): `docs/01-app/` | [`a47959503adac8080a8b9a35f79617740d97925f`](https://github.com/vercel/next.js/commit/a47959503adac8080a8b9a35f79617740d97925f) (2026-11-03) |
 | React Router | [remix-run/react-router](https://github.com/remix-run/react-router): `docs/` | [`db80dda076ec9cdcefff480079252fe0c977710e`](https://github.com/remix-run/react-router/commit/db80dda076ec9cdcefff480079252fe0c977710e) (2026-11-02) |
 | TanStack Start | [TanStack/router](https://github.com/TanStack/router): `docs/start/`, `docs/router/` | [`da8c28c498230a5730ce75b2693baeeb3ef68ac1`](https://github.com/TanStack/router/commit/da8c28c498230a5730ce75b2693baeeb3ef68ac1) (2026-11-03) |
@@ -35,7 +35,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 **To update this analysis later**, diff each repo from its recorded commit, limited to the paths above, and re-check only the areas those changes touch. For Void:
 
 ```bash
-git -C void log --oneline b73d5776e3ba546100098fa0984282fae3f2ed28..HEAD -- docs packages
+git -C void log --oneline 88e9a5673e0457c63a624746844bc513956d5611..HEAD -- docs packages
 ```
 
 Then update the affected area pages, `inventories/void.md` (its version, commit, and every claim the diff changes), the Void facts card and sidebar label, and this table. The same command works for each framework repo with its own commit and paths. Leave the other seven inventories as the snapshots that were read.
@@ -67,7 +67,7 @@ Three design decisions explain most of what follows:
 
 ## What to work on first
 
-The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. What still changes the **page-object protocol** is layout data and action results. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
+The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. 1.13 adds typed page queries (`export const query` and `usePageQuery()`), `useLinkStatus()` in all four adapters, Open Graph images (`void/image`), titles on `_error` and `_not-found`, and `scrollRestoration: false`. What still changes the **page-object protocol** is layout data and action results. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
 
 The clusters below are in suggested order. The reasoning is in the last column of each.
 
@@ -187,7 +187,7 @@ The roadmap should protect these:
 - **A robust navigation engine:**
   - abort-safe visits, where a stale visit never commits;
   - built-in active-link marking, including query params on the link;
-  - `data-void-pending` on every link to the page that is loading;
+  - `data-void-pending` on every link to the page that is loading, and `useLinkStatus()` (`current`, `active`, `pending`) plus a `Link` children render in all four adapters;
   - scroll restoration that survives a reload, and in-place actions that keep the scroll position;
   - view transitions in all 4 adapters;
   - non-GET `Link`s.
@@ -205,6 +205,7 @@ The roadmap should protect these:
 - **Config-level edge rules** (headers, redirects, rewrites, fallbacks, Netlify-style files). Richer than 5 of the 7 others, and they work identically on Node, Bun and Deno.
 - **Type coverage:**
   - one typed route map covers pages, HTTP and WebSocket routes, `c.rewrite()`, typed `fetch` and forms;
+  - a page `query` schema types `routeUrl()`, `visit()` and `c.redirect()`, and `usePageQuery()` returns the validated output when the page opts in;
   - typed `fetch` is strict by default and validator-driven;
   - Drizzle → validator → handler → client in one pipeline.
 - **`useForm` state.** Typed field errors, `hasChanges`, `recentlySuccessful`, `reset` variants, routing of errors by status, and 429-aware `Form`. Only SvelteKit's experimental remote `form` is comparable.

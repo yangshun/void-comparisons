@@ -1,6 +1,6 @@
 # 9. Metadata & SEO
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Note:** Void's head behavior was re-checked in `pages/head.ts` (server merge), `pages/head-client.ts` (client-navigation updates) and `pages/protocol.ts`.
 
@@ -10,10 +10,10 @@
 
 - **Void's head API is server-defined and layered.** Precedence is page `head()` > middleware `headDefaults` > config `head`. Merging is deterministic, and head is always rendered into the initial `<head>`, even with React streaming. Bots therefore never miss tags, and Void needs no bot sniffing or per-route streaming opt-outs (Nuxt).
 - **Biggest structural gap: no layout-level head.** Every other framework lets a layout or parent route contribute head tags that merge down the tree (table stakes).
-- **Second gap: no component-level head in React, Vue and Solid.** Svelte's `<svelte:head>` happens to work but is undocumented. React Router, Nuxt, SvelteKit, SolidStart and Astro all allow head tags from any component.
+- **Second gap: no component-level head in React, Vue and Solid.** Svelte's `<svelte:head>` is injected on SSR and is documented for island pages (not in the head guide). React Router, Nuxt, SvelteKit, SolidStart and Astro all allow head tags from any component.
 - **Tag coverage is narrow.** `meta` emits only `name`, `property`, `content` and `charset`, so there is no `http-equiv`, `media` (for example `theme-color` per color scheme) or `itemprop`. There is no `style`, `noscript` or `base`, and no body-position scripts. Scripts, `htmlAttrs` and `bodyAttrs` are not updated on client navigation.
 - **Title templating is layered but flat.** `titleTemplate` is one `%s` string that config, middleware or a page's `head()` can set. Each layer replaces the one below, and `''` drops it, so a page can opt out. Layouts cannot add their own template, and there is no function form or template params (Next.js and Nuxt have these).
-- **Nothing for SEO files or images.** There is no sitemap, robots, manifest, icon or OG-image generation. Only Next.js has the full set. Sitemap generation is common (Next.js, TanStack, Astro), and OG images are Next.js-only.
+- **No sitemap, robots, manifest or icon convention.** Only Next.js has the full set. Sitemap generation is common (Next.js, TanStack, Astro). **Open Graph images are no longer missing:** a route can return `OgImageResponse` / `ImageResponse` from `void/image` (HTML rendered by Browser Run, or a third-party renderer). Meta tags are not auto-wired, and there is no `opengraph-image` file.
 - **No canonical, hreflang or JSON-LD helpers and no absolute-URL base.** Canonical links and JSON-LD are written by hand. JSON-LD via `script.innerHTML` is emitted **unescaped**.
 - **Strengths:** a request-aware middleware head layer (unique); the same API across 4 UI libraries; Markdown frontmatter turns into `title`/`description` automatically; and `c.originalUrl()` gives canonical URLs under rewrites.
 
@@ -33,8 +33,8 @@
 | Typed SEO keys (OG/Twitter) | Next.js (`Metadata` type), Nuxt (`useSeoMeta`, 100+ keys) | Differentiator (2) | Could be a typed `seo: {…}` field on `HeadDescriptor` that expands to `meta`. |
 | robots.txt generation | Next.js (`robots.ts`) | Differentiator (1) | Trivial as a route today; a convention would add typed rules and per-env defaults (e.g. noindex on previews). |
 | Web manifest generation | Next.js (`manifest.ts`) | Differentiator (1) | — |
-| Icon conventions / generated icons | Next.js (`icon`, `apple-icon`, code-generated) | Differentiator (1) | Depends on image generation. |
-| OG image generation | Next.js (`opengraph-image`, `ImageResponse`); Astro recipe only | Differentiator (1) | Workers runtime: Satori + resvg-wasm size limits. Build-time prerendering in Node is simpler. |
+| Icon conventions / generated icons | Next.js (`icon`, `apple-icon`, code-generated) | Differentiator (1) | `ImageResponse` can draw a favicon route. There is still no icon file convention or auto-emitted tags. |
+| File-convention OG/Twitter images with auto-wired meta | Next.js (`opengraph-image`, `twitter-image`, `generateImageMetadata`) | Differentiator (1) | Void renders the PNG from a route (`OgImageResponse`, Browser Run or a third-party renderer) and you set `og:image` in `head()`. Missing: the file convention, alt/size exports, and tags emitted for you. |
 | Safe JSON-LD helper | React Router (`'script:ld+json'`) | Differentiator (1) | At minimum, escape `</script` in `script.innerHTML` (security hardening independent of the helper). |
 
 ## Where Void is ahead
@@ -43,6 +43,7 @@
 - **Head is always complete in the initial `<head>`, even with React streaming and deferred props.** There is no crawler-visibility trade-off. Next.js needs `htmlLimitedBots`, Nuxt's experimental streaming drops post-`await` tags for non-matching bots, and SolidStart needs `deferStream`.
 - **One head API across React, Vue, Svelte and Solid.** The competitors are single-library, or (Astro) leave islands out of head.
 - **Markdown pages produce `<title>` and `meta description` from frontmatter** with `titleTemplate` applied and no server file. Among the others, only Astro's Markdown layouts get frontmatter, and they render it by hand.
+- **PNG generation from HTML in a route** (`void/image`): local Chromium in dev, preview and prerender, Browser Run on Cloudflare, and a documented third-party renderer for Node, Bun and Deno. Only Next.js also ships this, and it uses Satori's CSS subset with meta tags wired up for you.
 - **The client head diff preserves unchanged tags** (signature match) instead of re-creating them, and escapes attributes and title.
 - **`c.originalUrl()`** gives correct canonical URLs under internal rewrites (only TanStack's `location.publicHref` is comparable).
 
@@ -52,7 +53,7 @@
 
 | Framework | Page | Layout / parent route | Any component | Global config | Request level (middleware) | Sync / async; where it runs |
 |---|---|---|---|---|---|---|
-| **Void** | `export const head = defineHead<Props>((c, props) => HeadConfig \| undefined)` in `.server.ts` (`HeadConfig` = the head fields plus `titleTemplate`). Markdown: frontmatter `title`/`description` produce tags with no server file. | **No.** Layouts have no companion file. | **No** for React, Vue and Solid. **Svelte:** `<svelte:head>` output is injected on SSR (undocumented; packages/svelte/src/plugin-pages.ts). React renders into `<div id="app">` (packages/react/src/runtime/pages-server.ts), so React 19's `<title>`/`<meta>` hoisting cannot reach `<head>` on SSR. | `head` in `void.config.ts`: `title`, `titleTemplate`, `meta`, `link`, `script`, `htmlAttrs`, `bodyAttrs` | `c.set('headDefaults', HeadConfig)`. This is **one slot**: a later middleware's `c.set` replaces an earlier one's instead of merging. | **Synchronous** (`headFn(c, props)` is not awaited in `runPageGet` or `runPageMutation`, packages/void/src/pages/protocol.ts). Server-only, after the loader. Re-evaluated on the server for every client navigation, because the page JSON carries the resolved head. |
+| **Void** | `export const head = defineHead<Props>((c, props) => HeadConfig \| undefined)` in `.server.ts` (`HeadConfig` = the head fields plus `titleTemplate`). Markdown: frontmatter `title`/`description` produce tags with no server file. `_error.server.ts` and `_not-found.server.ts` may export only `head()`, receiving `{ error }`. If it throws or omits `title`, the title is `Not Found` or `Internal Server Error`, and the title template still applies. | **No.** Layouts have no companion file. Named layouts do wrap an error page; `layout = false` renders the error alone. | **No** for React, Vue and Solid. **Svelte:** `<svelte:head>` output is injected on SSR (documented for island pages, docs/guide/pages-routing/islands.md; several copies of an island that each set head can remount it). Packages: packages/svelte/src/plugin-pages.ts. React renders into `<div id="app">` (packages/react/src/runtime/pages-server.ts), so React 19's `<title>`/`<meta>` hoisting cannot reach `<head>` on SSR. | `head` in `void.config.ts`: `title`, `titleTemplate`, `meta`, `link`, `script`, `htmlAttrs`, `bodyAttrs` | `c.set('headDefaults', HeadConfig)`. This is **one slot**: a later middleware's `c.set` replaces an earlier one's instead of merging. | **Synchronous** (`headFn(c, props)` is not awaited in `runPageGet` or `runPageMutation`, packages/void/src/pages/protocol.ts). Server-only, after the loader. Re-evaluated on the server for every client navigation, because the page JSON carries the resolved head. |
 | Next.js | `metadata` / `generateMetadata({ params, searchParams }, parent)` | Yes (`layout`), evaluated root → page | No (Server Component `layout`/`page` files only) | Root layout + metadata file conventions | No | **Async**. `parent` is a promise of the resolved parent metadata. `redirect()`/`notFound()` are allowed. |
 | React Router | `meta` export **or** React 19 `<title>`/`<meta>`/`<link>` in the route component (recommended) | Yes (each route) | **Yes** (React 19 elements, anywhere) | Root route | No | `meta(args)` is sync over `loaderData`/`matches`; runs on server and client. |
 | TanStack Start | Route `head(ctx)`; separate route `scripts()` for body scripts | Yes (every route, including root/layout routes) | No (`ScriptOnce` only) | Root route | No | **Sync or async** (`Promise` return type). Runs after loaders; ctx `{ matches, match, params, loaderData }`. |
@@ -147,13 +148,13 @@
 
 | Framework | Mechanism |
 |---|---|
-| **Void** | None. OG `meta` tags only, via `head()`. |
+| **Void** | A route returns `OgImageResponse` or `ImageResponse` from `void/image` (docs/guide/og-images.md, docs/guide/image-generation.md). HTML templates (`void/html`, escaped) or Hono JSX (`void/jsx`). `OgImageResponse` defaults to 1200×630 and, in production, `Cache-Control: public, max-age=86400`. `ImageResponse` requires `width` and `height` and sets no cache. Fonts: Roboto, or `fonts[]` as bytes or an HTTPS URL. No JavaScript in the document. Dev, preview and prerender use local Chromium; deploy uses a Browser Run binding (`BROWSER`). Node/Bun/Deno pass a `renderer` (for example `void-image-takumi`). You set `og:image` in `head()` yourself; a relative path becomes absolute on a request, and a prerender needs a full URL. No file convention, no `alt`/`size` exports, no `generateImageMetadata`. |
 | Next.js | `opengraph-image` / `twitter-image` file conventions: static (`.jpg/.png/.gif`; OG ≤ 8 MB, Twitter ≤ 5 MB, otherwise the build fails; `.alt.txt`) or code returning an `ImageResponse`. Code images receive `params`, export `alt`, `size` and `contentType`, and are prerendered unless they use request APIs; `generateImageMetadata` produces several. `ImageResponse` (`next/og`, Satori + Resvg, PNG): `width` 1200, `height` 630, `emoji` set, `fonts[]` (ttf/otf/woff), `debug`, `status`, `headers`. Flexbox/CSS subset only; **500 KB bundle limit**. Meta tags are auto-wired. |
 | Astro | Not built in. Documented recipe: an endpoint using Satori + Sharp, loading self-hosted fonts via `experimental_getFontFileURL()`; Cloudinary `getCldOgImageUrl()`. |
 | Nuxt | Not in core (community `nuxt-og-image`; from memory, unverified) |
 | React Router, TanStack Start, SvelteKit, SolidStart | None (a resource or server route could return an image) |
 
-**Void gap:** missing. Only Next.js ships this. Design constraint: Void's default runtime is Cloudflare Workers, where Satori + resvg-wasm fits only within Worker size limits (Next.js caps `ImageResponse` bundles at 500 KB for a similar reason). Prerendering at build time in Node avoids that.
+**Void gap:** partial. Void generates the PNG. Missing versus Next.js: an `opengraph-image` / `twitter-image` file convention, meta tags emitted from the image route, `generateImageMetadata`, and `alt` / `size` / `contentType` exports. The built-in renderer is Cloudflare Browser Run (full CSS, a remote browser) rather than in-worker Satori. Astro still documents a recipe only.
 
 ### Canonical, alternates (hreflang), JSON-LD
 

@@ -1,6 +1,6 @@
 # Quick wins
 
-Small changes that close a gap or fix a rough edge, taken from the area comparisons. Several are already half-built in Void's source. Re-checked against [`b73d577`](https://github.com/voidzero-dev/void/commit/b73d5776e3ba546100098fa0984282fae3f2ed28) (1.12.0 plus 6 commits on `main`, 2026-11-26).
+Small changes that close a gap or fix a rough edge, taken from the area comparisons. Several are already half-built in Void's source. Re-checked against [`88e9a567`](https://github.com/voidzero-dev/void/commit/88e9a5673e0457c63a624746844bc513956d5611) (1.13.1 plus 16 commits on `main`, 2026-12-04).
 
 ## Already in the engine
 
@@ -22,7 +22,7 @@ The client already knows the page id and the URL pattern, from the manifest and 
 
 ### Turn silent client stubs into build errors
 
-A value import from a `.server.ts` companion into a component ships to the client. There is no `server-only` marker. The client stubs for `void/db`, `kv`, `ai`, `queues`, `storage` and `isr` are silent no-ops (`plugin-client-stubs.ts`), so a mistaken import can leak server code or a client call can look like it worked. `void/live` and `void/durable` already fail the build. `void/sandbox` and `void/email` throw at call time. Reading a server env key from the client already fails the build, per key (`plugin-env-client-guard.ts`).
+A value import from a `.server.ts` companion into a component ships to the client. There is no `server-only` marker. The client stubs for `void/db`, `kv`, `ai`, `queues`, `storage` and `isr` are silent no-ops (`plugin-client-stubs.ts`), so a mistaken import can leak server code or a client call can look like it worked. `void/live`, `void/durable` and `void/workflows` already fail the build. `void/sandbox` and `void/email` throw at call time. Reading a server env key from the client already fails the build, per key (`plugin-env-client-guard.ts`).
 
 The same treatment for the remaining stubs, plus a client-environment resolve check that allows `import type` and prints an import trace, is the first item under *What to work on first* in the [summary](overview.md). The check has to cover `.vue` and `.svelte` script blocks as well as React and Solid. `routes/` and `middleware/` stay out of the client graph already. Also a row in [Bugs](bugs.md). Table stakes (6). [Server API](areas/06-server-api.md).
 
@@ -69,7 +69,7 @@ These already work. The docs do not say so.
 | `public/404.html` and `500.html` | Documented for static builds, and they also work for Worker apps. Component `_error` / `_not-found` pages are documented. A custom `500.html` is still served for every failing request, including `/api/*` and non-GET (`runtime/routing/errors.ts` `serveCustomPage`). That over-broad serving stays an open bug. | [Loading and errors](areas/07-loading-error.md) |
 | `x-isr-cache` | Response header `HIT`, `MISS` or `STALE`, from `packages/isr`. `X-Void-Routing` and `X-Void-No-Match` are the documented edge-rule headers. | [Dev tooling](areas/14-dev-tooling.md) |
 | Dev error overlay | The server overlay exists, shows the `cause` chain, and its links open VS Code only. Client errors stay out of it. Documenting the overlay is the quick part. Extending it to client errors and a configurable editor is Common (3). | [Dev tooling](areas/14-dev-tooling.md) |
-| Svelte `<svelte:head>` | Svelte SSR injects it into `<head>` (`packages/svelte/src/plugin-pages.ts`). React, Vue and Solid have no component-level head, Common (5). React renders inside `#app`, so React 19 metadata hoisting cannot reach `<head>` during SSR. | [Metadata](areas/09-metadata-seo.md) |
+| Svelte `<svelte:head>` | Svelte SSR injects it into `<head>` (`packages/svelte/src/plugin-pages.ts`). Island pages now say to put it on a page or layout. The head guide still does not, and it does not say that several copies of an island each setting head can remount the island. React, Vue and Solid have no component-level head, Common (5). React renders inside `#app`, so React 19 metadata hoisting cannot reach `<head>` during SSR. | [Metadata](areas/09-metadata-seo.md) |
 | `VOID_INSPECTOR_PORT` | The inspector port is undocumented, and there is no debugging guide. Coded diagnostics are Common (4). | [Dev tooling](areas/14-dev-tooling.md) |
 | `c.executionCtx.waitUntil` | Works on Cloudflare, and internal ISR uses it. On Node, Bun and Deno `executionCtx` is not passed to `app.fetch` (`runtime/routing/index.ts` `nodeTarget`). A portable `after()` is Differentiator (2) and stays a separate piece of work. | [Server API](areas/06-server-api.md) |
 | Tailwind | It should already work through Vite. What is missing is a docs page and a `void init` option. Table stakes (7). An installer in the style of `astro add` is the larger idea, Common (3). | [Styling](areas/11-styling.md) |

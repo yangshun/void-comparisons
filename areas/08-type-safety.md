@@ -1,6 +1,6 @@
 # 8. Type safety
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Markers:** [N5] new or changed in Nuxt 5
 
@@ -15,7 +15,7 @@
 - **Gap: route params are typed only when you name the pattern.** `useParams<'/users/:id'>()` returns `{ id: string }` in all 4 adapters, and a wrong pattern or key is a type error (`codegen/route-types.ts` `PagePathMap`). The pattern is not inferred from the file. `c.req.param()` is still untyped unless cast `as PageParams<'/posts/:slug'>` (`CloudContext` has no path generic). React Router, TanStack and SvelteKit infer params from the file.
 - **Page prop types match the wire.** `InferProps<typeof loader>` is the loader's return type, and devalue keeps `Date`, `Map`, `Set`, `bigint`, `undefined` and cyclic references. Typed `fetch` is still JSON, and `Serialize<T>` describes that wire.
 - **Gap: loader→component typing takes three manual steps.** You `export type Props = InferProps<typeof loader>`, then `import type`, then annotate. Every other framework gives the type with no annotation or with one generated import.
-- **Gap: client search params are untyped.** Only TanStack has typed and validated search params, so this is a differentiator rather than table stakes. Void already validates `query` on the server.
+- **Gap: client search params are only partly typed.** An exported page `query` schema types `routeUrl()`, `router.visit()` and `c.redirect()`, and `usePageQuery()` returns the validated output when `exposeQuery` is set. `useRouter().query` and `Link data` stay untyped, a failed page query is still a JSON 400, and there is no parent inheritance. Only TanStack has the full model, so what remains is a differentiator.
 - **Middleware context is typed by one global augmentation (`CloudContextVariables`).** This is the same model as SvelteKit, SolidStart and Astro. Its index signature makes unknown keys `unknown` rather than an error. TanStack infers context down the middleware chain, and React Router uses typed keys.
 
 ## Gap list
@@ -26,7 +26,7 @@
 | Param types not inferred from the component file; `c.req.param()` needs a cast | React Router (`+types`), TanStack (inferred), SvelteKit (`$types` + matcher types) | Common (3) | `useParams<'/users/:id'>()` and `PageParams<'/posts/:slug'>` shipped. A wrong pattern or param name is a type error. Remaining: infer the pattern from the file, and a path-generic `CloudContext` so loaders don't cast. `getPrerenderPaths` is checked only when its return type is annotated. Next.js and Nuxt also require a route literal. |
 | Integrated type-check / editor support | Next.js (TS plugin + `tsc` in build), Nuxt (`nuxt typecheck`, `typeCheck: 'build' \| 'dev'`), SvelteKit (`svelte-check` + zero-config injection), Astro (`astro check`, language server) | Common (4) | Needs per-adapter dispatch (`tsc` / `vue-tsc` / `svelte-check`). Overlaps area 14. |
 | Import-and-call typed RPC | TanStack (`createServerFn` + validator), Astro (Actions), Next.js (Server Actions), SolidStart (`"use server"`); SvelteKit remote functions [experimental]; React Router RSC [unstable] | Common (4 stable) | Cross-area (4/6). Void's typed fetch already covers HTTP routes. RPC needs a compiler transform and an endpoint convention for each adapter. |
-| Typed and validated client search params | TanStack (`validateSearch`, input/output types, parent inheritance, `retainSearchParams` / `stripSearchParams`) | Differentiator (1) | Reuse the loader's `withValidator({ query })` schema on the client (`useRouter().query`, `Link data`, `routeUrl` `query`). Needs a parse/serialize convention; TanStack is JSON-first. A page-level validation failure should render an error page, not a JSON 400. |
+| Typed and validated client search params | TanStack (`validateSearch`, input/output types, parent inheritance, `retainSearchParams` / `stripSearchParams`) | Differentiator (1) | Partly done: `export const query` types `routeUrl` / `visit` / `redirect`, and `exposeQuery` puts the validated output on `usePageQuery()`. Still open: type `useRouter().query` and `Link data`, render a bad query as a page instead of JSON 400, and inherit / retain / strip. TanStack is JSON-first; Void stringifies non-scalars into the URL. |
 | Per-chain inferred middleware context | TanStack (inferred `next({ context })`), React Router (`createContext<T>` keys; throws when unset) | Differentiator (2) | `defineHandler(mw…, handler)` could thread context types. Dropping the `[key: string]: unknown` index signature on `CloudContextVariables` would at least make typos errors (a breaking change). |
 | Typed error payloads | Astro (`ActionError` codes, `isInputError().fields`), SvelteKit (`App.Error`) | Differentiator (2) | `useForm` errors are already typed; extend this to `FetchError<E>` per route. |
 | Typed relative links | TanStack (`from` + `.`/`..`) | Differentiator (1) | Void rejects relative strings on purpose; low priority. |
@@ -34,7 +34,8 @@
 
 ## Where Void is ahead
 
-- **One route map for every URL surface:** string `Link href`s, builders (`routeUrl`, `RouteDestination`), router methods, `c.rewrite()`, `useParams<'/users/:id'>()` and `PageParams`, typed `fetch`, `useForm`/`action()`, and **WebSocket routes**. A plain string passed to `c.redirect()` is not checked; build it with `routeUrl()` or annotate `satisfies RouteUrl`. Others type at most a subset; nobody else types rewrite destinations or WebSocket routes.
+- **One route map for every URL surface:** string `Link href`s, builders (`routeUrl`, `RouteDestination`), router methods, `c.rewrite()`, `c.redirect()` when `routing.typedRoutes` is on, `useParams<'/users/:id'>()` and `PageParams`, typed `fetch`, `useForm`/`action()`, and **WebSocket routes**. A page that exports `query` also types that builder's `query` object. Others type at most a subset; nobody else types rewrite destinations or WebSocket routes.
+- **Page query schemas.** `export const query` types the destination's query on `routeUrl()`, `visit()` and `c.redirect()`, and `usePageQuery()` returns the validated output when the page sets `exposeQuery`. Only TanStack also types search on links. Void does not inherit a schema from a layout, and a bad query is a JSON 400 rather than an error page.
 - **Both string checking and builders.** Next.js checks strings only; React Router and SvelteKit have builders only.
 - **Typed fetch is strict by default.** Unknown paths and methods are errors, and the validator is both the runtime check and the client type, with `Serialize<T>` on responses. Only Nuxt 5 is comparable, and it is opt-in strict.
 - **Validator-driven forms.** `useForm` and `action()` with per-named-action typed `data` and `errors`, the same in all 4 adapters. Only SvelteKit's experimental remote `form` and Astro Actions compare.
@@ -63,7 +64,7 @@
 - TanStack is the only framework that types relative navigation (`from` + `..`). Void rejects relative strings on purpose.
 - Void's typed destinations also reach server-side `c.rewrite()`. No other framework types an internal rewrite target.
 
-**Void gap:** none for the core capability. Partial at option level: no typed relative paths (TanStack only), and no typed `search` per destination (`routeUrl`'s `query` is a generic `RouteQuery`).
+**Void gap:** none for the core capability. Partial at option level: no typed relative paths (TanStack only). A page `query` schema types `routeUrl`'s `query`; pages without one still take a generic `RouteQuery`, and `Link data` is not checked against the schema.
 
 ### Typed route params (inferred from the file path vs manual)
 
@@ -88,7 +89,7 @@
 
 | Framework | Read API and type | Validation / coercion | Defaults; input vs output types | Inheritance / middleware | Server side |
 |---|---|---|---|---|---|
-| **Void** | `useRouter().query`: plain `URLSearchParams` (untyped) | **Client: none.** Server: `withValidator({ query })` on a page loader or API handler (Standard Schema; multi-value keys become arrays). A failure on a **page loader** returns a raw 400 JSON response, with no page-level error UI. | Schema defaults apply server-side only. | None | Typed `fetch` `query` is typed from the validator. `routeUrl`'s `query` and `Link data` take a generic `RouteQuery` (keys are not route-specific). |
+| **Void** | `usePageQuery<'/admin/payments'>()` is the loader's validated output when the page sets `export const exposeQuery = true` (all 4 adapters). Otherwise, and on a prerender, it is the raw query (or the defaults baked at build). `useRouter().query` stays an untyped `URLSearchParams`. | **Server:** `export const query` passed to `withValidator({ query })`. One value is a string; repeated keys are an array. A page-loader failure is still a raw 400 JSON response. **Builders:** `PageQueryInput` types `query` on `routeUrl()`, `router.visit()` and `c.redirect()`. A required key makes `query` required. `Link data` and `useRouter().query` are not schema-typed. | Input and output are separate types. Schema defaults apply to the validated output. `exposeQuery` publishes that output on the page object; it must be a plain serializable object, and the loader must validate with the same schema or the request throws. | None. `.dev` and `.prod`: `void prepare` checks both schemas; a dev server or production build checks its own. HTTP routes are not in `PageQueryMap`. | `usePageQuery` reads `page.query` when exposed (`pages/protocol.ts`, `codegen/route-types.ts`). Values other than string, number and boolean are stringified into the URL. An array-only field needs at least two link values. |
 | Next.js | `PageProps.searchParams` (Promise of `Record<string, string \| string[] \| undefined>`), `useSearchParams` | None | — | — | Pages only (not layouts) |
 | React Router | `useSearchParams()` → `URLSearchParams` | None | `defaultInit` does not write to the URL | — | `new URL(request.url).searchParams` |
 | TanStack Start | `Route.useSearch()`, `useSearch({ from, select })`: **inferred** | `validateSearch` (a function, `.parse`, or any Standard Schema; Zod v3 via an adapter with `fallback()`). A throw puts the route in an error state (`VALIDATE_SEARCH`) and renders `errorComponent`. | Input and output types are inferred separately, so `.default()` fields are optional on `<Link search>`. | Children merge parent schemas. `search.middlewares`: `retainSearchParams`, `stripSearchParams`. JSON-first serializer with structural sharing. Loaders read search only through `loaderDeps`. | Server functions validate their own input. |
@@ -98,10 +99,11 @@
 | Astro | `Astro.url.searchParams` | None | — | — | — |
 
 **Behavioral differences that matter:**
-- TanStack treats search params as typed, validated route state, with the schema inherited from parent routes. Everyone else, Void included, treats them as strings on the client.
-- Void is ahead of six frameworks on the **server** side, because one `withValidator({ query })` both validates loader input and types `fetch`. The cost is that a failed query validation on a page gives a JSON 400, not a rendered error page.
+- TanStack treats search params as typed, validated route state, inherited from parent routes, with retain/strip middleware and an error component when validation throws. Void types and validates a page's own query: builders reject a bad key at compile time, and the loader rejects a bad request with JSON 400. There is no parent schema, and `useRouter().query` is still strings.
+- `usePageQuery()` is the validated value only when `exposeQuery` is set. A prerendered page sees the build-time query, not the visitor's URL.
+- Void is ahead of the six frameworks that leave search as strings, on the builder types and on the server validator. It is still short of TanStack.
 
-**Void gap:** partial. Missing: client-side typed and validated search params (a route-level schema reused by `useRouter()`, `Link data` and `routeUrl` `query`), input/output (default) typing, and inheritance. Only TanStack has these.
+**Void gap:** partial. Missing: `useRouter().query` and `Link data` typed from the schema, a rendered error page instead of JSON 400, parent inheritance, and `retainSearchParams` / `stripSearchParams`. Only TanStack has the last three.
 
 ### Loader / server data → component typing
 
