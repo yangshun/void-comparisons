@@ -13,6 +13,7 @@ A feature gap analysis of Void (native "Void app" mode) against seven metaframew
 | `bugs.md`, `quick-wins.md` | Bugs found in Void's source; small fixes |
 | `tools/` | The site build (see `tools/README.md`) |
 | `index.html` | **Generated.** Never edit it by hand |
+| `voidzero/` | A separate VitePress project that clones the voidzero.dev homepage with `@voidzero-dev/vitepress-theme`. Not part of the site, and `tools/build.py` does not read it. Run it with `pnpm --dir voidzero docs:dev` |
 
 ## Rebuild the site after every Markdown change
 

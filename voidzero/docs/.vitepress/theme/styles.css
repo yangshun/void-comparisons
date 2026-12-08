@@ -1,0 +1,12 @@
+@import '@voidzero-dev/vitepress-theme/src/styles/index.css';
+
+@source "./**/*.vue";
+
+:root[data-variant='voidzero'] {
+  --color-brand: #6c3bff;
+}
+
+/* Marketing pages use APK Protocol, as on voidzero.dev */
+.marketing-layout {
+  --font-sans: 'APK Protocol', sans-serif;
+}
