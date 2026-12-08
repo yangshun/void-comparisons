@@ -1,0 +1,124 @@
+/* Shared by the Vite demos (ViteHotUpdate, ViteOnDemand, ViteCreate). Each
+   demo's root has .vite-demo. The colors are the ones in ViteDevServer.vue, so
+   the demos match when the homepage plays them in turn. */
+.vite-demo {
+  overflow: hidden;
+  border-radius: 4px;
+  background: #14121a;
+  color: #f4f3ec;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.vite-demo pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+}
+.vite-demo .pane {
+  min-width: 0;
+  padding: 0.9rem 1rem;
+}
+.vite-demo .pane-title {
+  margin-bottom: 0.5rem;
+  color: #f4f3ec80;
+  font-size: 11px;
+}
+.vite-demo .invisible {
+  visibility: hidden;
+}
+
+/* Terminal colors. */
+.vite-demo .muted {
+  color: #f4f3ec80;
+}
+.vite-demo .dim {
+  opacity: 0.5;
+}
+.vite-demo .bold {
+  font-weight: 700;
+}
+.vite-demo .gray {
+  color: #f4f3ec59;
+}
+.vite-demo .purple {
+  color: #c880ff;
+}
+.vite-demo .cyan {
+  color: #56c2c9;
+}
+.vite-demo .green {
+  color: #22ff73;
+}
+.vite-demo .green-bright {
+  color: #8cffb5;
+}
+.vite-demo .blue {
+  color: #8c9fff;
+}
+.vite-demo .blue-bright {
+  color: #b3c0ff;
+}
+.vite-demo .yellow {
+  color: #fcd34d;
+}
+.vite-demo .magenta {
+  color: #f08cff;
+}
+.vite-demo .red {
+  color: #ff6b6b;
+}
+.vite-demo .red-bright {
+  color: #ff9a9a;
+}
+.vite-demo .link {
+  text-decoration: underline;
+}
+
+/* A browser window. */
+.vite-demo .chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: #201e27;
+}
+.vite-demo .dots {
+  display: flex;
+  gap: 5px;
+}
+.vite-demo .dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a3842;
+}
+.vite-demo .address {
+  flex: 1;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #2c2a33;
+  color: #f4f3ec80;
+  font-size: 11px;
+}
+.vite-demo .page {
+  position: relative;
+  background: #fff;
+  color: #18161d;
+  font-family: var(--font-sans, system-ui);
+}
+.vite-demo .pointer {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  fill: #111;
+  stroke: #fff;
+  stroke-width: 1.2;
+  transition:
+    left 0.9s ease-in-out,
+    top 0.9s ease-in-out,
+    transform 0.1s;
+}
+.vite-demo .pointer.clicking {
+  transform: scale(0.85);
+}

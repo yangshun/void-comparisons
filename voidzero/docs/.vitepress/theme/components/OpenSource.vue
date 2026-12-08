@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ViteShowcase from './ViteShowcase.vue'
 import oxcIcon from '@assets/icons/oxc-light.svg'
 import rolldownIcon from '@assets/icons/rolldown-light.svg'
 import viteIcon from '@assets/icons/vite-light.svg'
@@ -8,7 +9,7 @@ import voidIcon from '@assets/icons/void-light.svg'
 import Eyebrow from '@components/shared/Eyebrow.vue'
 import RiveAnimation from '@components/shared/RiveAnimation.vue'
 import { Icon } from '@iconify/vue'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { type Component, onMounted, onUnmounted, ref } from 'vue'
 
 import oxcBg from '../assets/backgrounds/oxc.jpg'
 import rolldownBg from '../assets/backgrounds/rolldown.jpg'
@@ -16,6 +17,13 @@ import viteBg from '../assets/backgrounds/vite.jpg'
 import viteplusBg from '../assets/backgrounds/viteplus.jpg'
 import vitestBg from '../assets/backgrounds/vitest.jpg'
 import { media } from '../media'
+import DeployedApp from './DeployedApp.vue'
+import VitestRun from './VitestRun.vue'
+import { deploy } from '../terminal/demos'
+import TerminalPlayer from '../terminal/TerminalPlayer.vue'
+import RolldownBuild from './RolldownBuild.vue'
+import ViteplusTerminal from './ViteplusTerminal.vue'
+import type { TerminalDemo } from '../terminal/timeline'
 
 interface Project {
   name: string
@@ -28,6 +36,12 @@ interface Project {
   contributors?: string
   background: string
   image?: string
+  /** A component played in place of `image`. */
+  animation?: Component
+  /** Played in place of `image`. */
+  terminal?: TerminalDemo
+  /** A browser window with an `open` prop, opened once `terminal` finishes. */
+  site?: Component
   imageClass?: string
   minHeight: string
   stageClass: string
@@ -44,8 +58,8 @@ const projects: Project[] = [
     link: 'https://void.cloud/',
     repo: 'https://github.com/voidzero-dev/void',
     background: media.voidBackground,
-    image: media.panels.void,
-    imageClass: 'w-[396px] max-w-full',
+    terminal: deploy,
+    site: DeployedApp,
     minHeight: 'min-h-[16rem]',
     stageClass: 'justify-center',
     frameClass: 'rounded-tl rounded-bl',
@@ -77,7 +91,7 @@ const projects: Project[] = [
     stars: '84.5k',
     contributors: '1,402',
     background: viteBg,
-    image: media.panels.vite,
+    animation: ViteShowcase,
     minHeight: 'min-h-[16rem]',
     stageClass: 'justify-center',
     frameClass: 'rounded-tl rounded-bl',
@@ -95,8 +109,8 @@ const projects: Project[] = [
     background: vitestBg,
     image: media.panels.vitest,
     minHeight: 'min-h-[18rem]',
-    stageClass: 'justify-end pt-10 sm:pt-0',
-    frameClass: 'rounded-tl',
+    stageClass: 'justify-center',
+    frameClass: 'rounded-tl rounded-bl',
   },
   {
     name: 'Rolldown',
@@ -111,7 +125,7 @@ const projects: Project[] = [
     background: rolldownBg,
     image: media.panels.rolldown,
     minHeight: 'min-h-[22rem]',
-    stageClass: 'justify-center py-10 sm:py-0',
+    stageClass: 'justify-center',
     frameClass: 'rounded-tl rounded-bl',
   },
   {
@@ -140,6 +154,26 @@ const revealed = ref(projects.map((_, i) => i === 0))
 const panels = ref<HTMLElement[]>([])
 const list = ref<HTMLElement>()
 let observers: IntersectionObserver[] = []
+
+// Terminal players by panel index. A panel loops by replaying its terminal
+// once its site is done.
+const players = ref<Array<InstanceType<typeof TerminalPlayer> | null>>([])
+// Whether each panel's terminal is on its final frame, which opens its site.
+// Terminals start there, so the server HTML shows the finished scene.
+const finished = ref(projects.map(() => true))
+
+// PREVIEW ONLY. DO NOT SHIP. While the animations are being reviewed, each
+// panel's "Explore" button is replaced by an "Explore more animations"
+// button that opens that project's example page in this clone. Panels without
+// an example page have no button. Before shipping, delete this map and restore
+// the button on every panel: no v-if, the href `project.link` and the label
+// "Explore {{ project.name }}".
+const examplePages: Partial<Record<string, string>> = {
+  'Vite+': '/viteplus',
+  Vite: '/vite',
+  Vitest: '/vitest',
+  Rolldown: '/rolldown',
+}
 
 function select(i: number) {
   panels.value[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -217,13 +251,18 @@ onUnmounted(() => observers.forEach((o) => o.disconnect()))
               <span class="text-grey text-xs font-mono uppercase tracking-wide">{{ project.name }}</span>
               <h4 class="text-white text-pretty">{{ project.heading }}</h4>
               <p class="text-white/70 text-base max-w-[25rem] text-pretty">{{ project.description }}</p>
+              <!-- PREVIEW ONLY, DO NOT SHIP: the v-if, the href and the label.
+                   The shipped button shows on every panel, with the href
+                   `project.link` and the label "Explore {{ project.name }}".
+                   See `examplePages`. -->
               <a
-                :href="project.link"
+                v-if="examplePages[project.name]"
+                :href="examplePages[project.name]"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="button button--sm inline-block w-fit mt-5"
               >
-                Explore {{ project.name }}
+                Explore more animations
               </a>
             </div>
             <div class="flex gap-4 divide-nickel items-center bg-slate px-3 py-1 w-fit rounded-sm">
@@ -252,12 +291,33 @@ onUnmounted(() => observers.forEach((o) => o.disconnect()))
                 :class="revealed[i] ? 'opacity-100' : 'opacity-0'"
                 :style="{ backgroundImage: `url(${project.background})` }"
               />
+              <!-- At least 75% of the panel's height, with at least the 40px
+                   left gap above and below. The terminal stretches to fill. -->
               <div
-                v-if="project.image"
-                class="block p-2 relative bg-slate outline-1 outline-offset-[2px] outline-white/20 transition-transform duration-700 ease-out z-10"
+                v-if="project.image || project.terminal || project.animation"
+                class="grid grid-cols-1 my-10 min-h-[min(75%,100%_-_5rem)] p-2 relative bg-slate outline-1 outline-offset-[2px] outline-white/20 transition-transform duration-700 ease-out z-10"
                 :class="[project.frameClass, revealed[i] ? 'translate-x-0' : 'translate-x-10']"
               >
-                <img loading="lazy" :src="project.image" alt="terminal" :class="project.imageClass" />
+                <TerminalPlayer
+                  v-if="project.terminal"
+                  :ref="(player) => (players[i] = player as InstanceType<typeof TerminalPlayer> | null)"
+                  :demo="project.terminal"
+                  :class="project.imageClass"
+                  @finished="(done) => (finished[i] = done)"
+                />
+                <ViteplusTerminal v-else-if="project.name === 'Vite+'" />
+                <component :is="project.animation" v-else-if="project.animation" />
+                <VitestRun v-else-if="project.name === 'Vitest'" />
+                <RolldownBuild v-else-if="project.name === 'Rolldown'" class="w-full" />
+                <img v-else loading="lazy" :src="project.image" alt="terminal" :class="project.imageClass" />
+                <!-- Over the terminal, 24px in from each of its edges. -->
+                <component
+                  :is="project.site"
+                  v-if="project.site"
+                  :open="finished[i]"
+                  class="absolute inset-8"
+                  @done="players[i]?.replay()"
+                />
               </div>
               <div
                 v-else

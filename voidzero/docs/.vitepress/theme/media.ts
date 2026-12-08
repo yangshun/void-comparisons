@@ -6,7 +6,6 @@ export const media = {
   stats: '/stats.json',
   voidBackground: '/images/void-background.jpg',
   panels: {
-    void: '/images/panels/void.png',
     viteplus: '/images/panels/viteplus.png',
     vite: '/images/panels/vite.svg',
     vitest: '/images/panels/vitest.png',

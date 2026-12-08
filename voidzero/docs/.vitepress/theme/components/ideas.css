@@ -1,0 +1,114 @@
+/* Shared layout and terminal styles for the /rolldown, /viteplus and /vitest exploration pages. */
+.ideas {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem 6rem;
+}
+.ideas-header {
+  margin-bottom: 3rem;
+}
+.eyebrow {
+  color: #867e8e;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.ideas h1 {
+  margin-top: 0.5rem;
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+.lede {
+  max-width: 44rem;
+  margin-top: 1rem;
+  color: #5c5664;
+}
+.lede a {
+  color: #6c3bff;
+  text-decoration: underline;
+}
+.idea {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 2rem 0;
+  border-top: 1px solid #e7e4ec;
+}
+@media (min-width: 768px) {
+  .idea {
+    grid-template-columns: 1fr;
+  }
+}
+.idea h2 {
+  font-size: 1.35rem;
+}
+.idea-text p {
+  margin-top: 0.5rem;
+  color: #5c5664;
+}
+
+.stage,
+.pane {
+  border-radius: 8px;
+  background: #111;
+  color: #e8e6ee;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stage {
+  min-height: 15rem;
+}
+.term,
+.pane {
+  padding: 1rem 1.25rem;
+}
+/* One box with two halves, split by a thin rule. */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+}
+.pane {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: none;
+}
+.pane + .pane {
+  border-left: 1px solid #ffffff1f;
+}
+.pane-title {
+  margin-bottom: 0.5rem;
+  color: #aaa6b2;
+  font-size: 12px;
+}
+pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+}
+.wrap {
+  word-break: break-all;
+}
+.muted {
+  color: #aaa6b2;
+}
+.white {
+  color: #fff;
+}
+.blue {
+  color: #8c9fff;
+}
+.green {
+  color: #22ff73;
+}
+.yellow {
+  color: #ffb86b;
+}
+.small {
+  margin-top: 0.5rem;
+  font-size: 12px;
+}
+
