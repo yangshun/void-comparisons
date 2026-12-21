@@ -1,6 +1,6 @@
 # 12. Markdown & content
 
-**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Note:** Every claim that Void lacks something was checked by searching `packages/` and `docs/`; the search terms are listed in each section.
 
@@ -8,7 +8,7 @@
 
 ## At a glance
 
-- **Markdown is a Void strength.** Markdown pages work in all 4 adapters, with Shiki dual-theme highlighting, containers, a TOC, a `@void/md/pages` index and auto-prerendering. Image attributes can set `width` and `height` (`![Photo](/photo.png){width=640 height=360}`) so the page does not shift while the image loads. The gap is MDX-style server-rendered components (Markdown components must be hydrated islands) and the lack of a plugin hook.
+- **Markdown is a Void strength.** Markdown pages work in all 4 adapters, with dual-theme highlighting, containers including `::: code-group`, a TOC, a `@void/md/pages` index and auto-prerendering. Image attributes can set `width` and `height` (`![Photo](/photo.png){width=640 height=360}`) so the page does not shift while the image loads. The gap is MDX-style server-rendered components (Markdown components must be hydrated islands) and the lack of a plugin hook.
 
 ## Gap list
 
@@ -20,7 +20,7 @@
 
 ## Where Void is ahead
 
-- **Built-in Markdown pages in 4 UI libraries:** Shiki dual-theme highlighting, line/diff/focus notation, line numbers, containers, GitHub alerts, footnotes, task-list checkboxes, `[[toc]]`, heading anchors, code-copy (with a `copyLabel`), frontmatter → head, named layouts, islands, companion loaders, auto-prerender, a `@void/md/pages` index and a ready theme. Anchors and the copy button follow `dir="rtl"`. Only Astro is comparable, and only for its own `.astro` + islands model.
+- **Built-in Markdown pages in 4 UI libraries:** dual-theme highlighting, line/diff/focus notation, line numbers, containers, `::: code-group` tabs, GitHub alerts, footnotes, task-list checkboxes, `[[toc]]`, heading anchors, code-copy (with a `copyLabel`), frontmatter → head, named layouts, islands, companion loaders, auto-prerender, a `@void/md/pages` index and a ready theme. Anchors and the copy button follow `dir="rtl"`. Metadata, TOC, and rendered anchors share heading slugs. Only Astro is comparable, and only for its own `.astro` + islands model.
 
 ## Comparison
 
@@ -28,7 +28,7 @@
 
 | Framework | Format and engine | Files become pages? | Components inside Markdown | Frontmatter | Layouts | Syntax highlighting | Plugin hook | Content index / collections |
 |---|---|---|---|---|---|---|---|---|
-| **Void** | `.md` only (**no MDX**) via `@void/md` (markdown-exit / markdown-it) + `voidMarkdown()`, all 4 adapters | **Yes**: `pages/**/*.md` are island pages (zero JS except islands, the client `<script>` and code-copy). Companion `.server.ts` allowed; auto-prerendered when static. | **Only island imports** in the leading `<script>` block (`with { island: 'load' \| 'visible' \| 'idle' \| 'media:…' }`), used as uppercase tags, so **every component hydrates**. Non-island imports become client code, not server-rendered components (packages/md/src/extract-script.ts). | YAML. `title`/`description` → head; `layout` selects a named `_layouts/` layout (`!name` = exclusive); `useFrontmatter()` in layouts and islands | Inherited chain + named layouts | Shiki dual theme (`shiki.themes { light, dark }` is the only option; default github-light/dark), languages on demand, `{1,3-5}` line highlights, `// [!code ++\|--\|focus\|error\|warning]`, `:line-numbers` | **None.** Fixed plugin set: GFM, task-list checkboxes, `:::` containers, GitHub alerts, emoji, footnotes, `{.class #id}`, anchors, `[[toc]]`, `.md` link rewriting. `copyLabel` translates the code-copy button. Anchors and the button follow `dir="rtl"`. | `@void/md/pages` → `[{ path, title, frontmatter, headings }]` (sorted, HMR). No schemas, Markdown only. Theme CSS `theme.css` / `theme-content.css`. |
+| **Void** | `.md` only (**no MDX**) via `@void/md` (markdown-exit / markdown-it) + `voidMarkdown()`, all 4 adapters | **Yes**: `pages/**/*.md` are island pages (zero JS except islands, the client `<script>` and code-copy). Companion `.server.ts` allowed; auto-prerendered when static. | **Only island imports** in the leading `<script>` block (`with { island: 'load' \| 'visible' \| 'idle' \| 'media:…' }`), used as uppercase tags, so **every component hydrates**. Non-island imports become client code, not server-rendered components (packages/md/src/extract-script.ts). | YAML. `title`/`description` → head; `layout` selects a named `_layouts/` layout (`!name` = exclusive); `useFrontmatter()` in layouts and islands | Inherited chain + named layouts | Dual theme (`voidMarkdown({ themes: { light, dark } })`; default github-light/dark). `shiki.themes` is deprecated. Languages on demand, `{1,3-5}` line highlights, `// [!code ++\|--\|focus\|error\|warning]`, `:line-numbers` | **None.** Fixed plugin set: GFM, task-list checkboxes, `:::` containers, `::: code-group` tabs, GitHub alerts, emoji, footnotes, `{.class #id}`, anchors, `[[toc]]`, `.md` link rewriting. `copyLabel` translates the code-copy button. Anchors and the button follow `dir="rtl"`. A heading `slug` is the rendered `id`, including `{#my-id}`. | `@void/md/pages` → `[{ path, title, frontmatter, headings }]` (sorted, HMR). No schemas, Markdown only. Theme CSS `theme.css` / `theme-content.css`. |
 | Next.js | MDX (`@next/mdx`); `.md` via `extension` | Yes (`pageExtensions`) | **MDX JSX**: server components; `mdx-components.tsx` with `useMDXComponents` **required**; global/local/layout mapping | **Not supported by default** (remark-frontmatter) | Via components; `metadata` exports work | Via plugins | remark/rehype (Turbopack: string names + serializable options); `mdxRs` experimental; remote MDX | — |
 | React Router | MDX documented **only for RSC mode (unstable)** (`@mdx-js/rollup` ≥ 3.1.1) | RSC only | MDX | — | — | — | — | — |
 | TanStack Start | Not a page format. `@tanstack/markdown` renders at runtime (no MDX; escapes raw HTML) | No | No | Via Content Collections | — | TanStack Highlight | — | Content Collections (third-party) |

@@ -12,7 +12,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 
 | Framework | Version documented | Notes |
 |---|---|---|
-| Void | 1.13.1 | Docs plus `packages/` source, read on `main` 16 commits after the 1.13.1 release. Those commits do not change a gap here. 1.13.0 and 1.13.1 add typed page queries, link status, Open Graph images, error-page titles, a scroll-restoration switch, Vue `appSetup`, and Node/Bun asset precompression |
+| Void | 1.18.1 | Docs plus `packages/` source, read on `main` 82 commits after the 1.18.1 release. Those commits include query updaters, CSS order on client navigation, global middleware `paths`, and Hono 5. Since 1.13.1 Void adds `useRouter().page`, `clientProps`, `requestLocal()`, portable `waitUntil()`, `reload: false` action results, `useHead()`, CSP nonces, directory middleware for `routes/`, client `routing.rewrites`, and chunk-load reload |
 | Next.js | 16.4 stable | App Router only; a few 16.5-canary items are flagged |
 | React Router | 8.x | Framework mode only |
 | TanStack Start | 1.169+ (first stable) | React flavor; gaps in the Solid flavor are noted |
@@ -23,7 +23,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 
 | Framework | Repo and paths read | Commit (date) |
 |---|---|---|
-| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`88e9a5673e0457c63a624746844bc513956d5611`](https://github.com/voidzero-dev/void/commit/88e9a5673e0457c63a624746844bc513956d5611) (2026-12-04) |
+| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`d00bcf4d6ac0397a7aa929a4a329c4baad6e165d`](https://github.com/voidzero-dev/void/commit/d00bcf4d6ac0397a7aa929a4a329c4baad6e165d) (2026-12-20) |
 | Next.js | [vercel/next.js](https://github.com/vercel/next.js): `docs/01-app/` | [`a47959503adac8080a8b9a35f79617740d97925f`](https://github.com/vercel/next.js/commit/a47959503adac8080a8b9a35f79617740d97925f) (2026-11-03) |
 | React Router | [remix-run/react-router](https://github.com/remix-run/react-router): `docs/` | [`db80dda076ec9cdcefff480079252fe0c977710e`](https://github.com/remix-run/react-router/commit/db80dda076ec9cdcefff480079252fe0c977710e) (2026-11-02) |
 | TanStack Start | [TanStack/router](https://github.com/TanStack/router): `docs/start/`, `docs/router/` | [`da8c28c498230a5730ce75b2693baeeb3ef68ac1`](https://github.com/TanStack/router/commit/da8c28c498230a5730ce75b2693baeeb3ef68ac1) (2026-11-03) |
@@ -35,7 +35,7 @@ Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 20
 **To update this analysis later**, diff each repo from its recorded commit, limited to the paths above, and re-check only the areas those changes touch. For Void:
 
 ```bash
-git -C void log --oneline 88e9a5673e0457c63a624746844bc513956d5611..HEAD -- docs packages
+git -C void log --oneline d00bcf4d6ac0397a7aa929a4a329c4baad6e165d..HEAD -- docs packages
 ```
 
 Then update the affected area pages, `inventories/void.md` (its version, commit, and every claim the diff changes), the Void facts card and sidebar label, and this table. The same command works for each framework repo with its own commit and paths. Leave the other seven inventories as the snapshots that were read.
@@ -57,17 +57,17 @@ Then update the affected area pages, `inventories/void.md` (its version, commit,
 
 Three design decisions explain most of what follows:
 
-1. **An Inertia-style page protocol.** Each page has *one* server-only `loader` in a `.server.ts` companion file. Every client navigation is one server request that returns a JSON page object, and actions re-run that loader in the same response.
+1. **An Inertia-style page protocol.** Each page has *one* server-only `loader` in a `.server.ts` companion file. Every client navigation is one server request that returns a JSON page object, unless `clientProps` or a shallow query/hash visit answers instead. A default action re-runs that loader in the same response.
    - **Benefits:** no loader waterfalls, predictable cost per navigation, and server middleware sees every navigation.
-   - **Costs:** layouts can't load data, there are no client or isomorphic loaders, every query-string change refetches, and only the prefetch cache exists on the client.
-2. **One API across four UI libraries** (React, Vue, Svelte, Solid). No other framework does this. It also means each new feature lands four times, and some features are uneven across adapters today: component streaming is React-only, and `preserveState` only works in Vue and Solid.
-3. **Cloudflare first, with Hono as the server layer.** The benefits are workerd in dev, deploy-time prerendering into an edge page cache (ISR), and the whole Hono middleware ecosystem. The cost is portability: the page cache, the typed env schema and `waitUntil` are Cloudflare-only, and there are no Vercel or Netlify targets and no adapter API.
+   - **Costs:** layouts can't load data, there are no isomorphic loaders, a regular query-string change still refetches, and only the prefetch cache exists on the client.
+2. **One API across four UI libraries** (React, Vue, Svelte, Solid). No other framework does this. It also means each new feature lands four times. Component streaming is still React-only. `preserveState` now works in all four adapters.
+3. **Cloudflare first, with Hono as the server layer.** The benefits are workerd in dev, deploy-time prerendering into an edge page cache (ISR), and the whole Hono middleware ecosystem. The cost is portability: the page cache and the typed env schema are Cloudflare-only, and there are no Vercel or Netlify targets and no adapter API. Portable `waitUntil()` from `void` now works on Node, Bun and Deno.
 
 ---
 
 ## What to work on first
 
-The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. 1.13 adds typed page queries (`export const query` and `usePageQuery()`), `useLinkStatus()` in all four adapters, Open Graph images (`void/image`), titles on `_error` and `_not-found`, and `scrollRestoration: false`. What still changes the **page-object protocol** is layout data and action results. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
+The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. 1.13 adds typed page queries (`export const query` and `usePageQuery()`), `useLinkStatus()` in all four adapters, Open Graph images (`void/image`), titles on `_error` and `_not-found`, and `scrollRestoration: false`. 1.18 adds `useRouter().page`, `clientProps`, `requestLocal()`, portable `waitUntil()`, opt-in `reload: false` action results, `useHead()` after hydration, and chunk-load reload. What still changes the **page-object protocol** is layout data, and a default action still ignores its return value. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
 
 The clusters below are in suggested order. The reasoning is in the last column of each.
 
@@ -75,7 +75,7 @@ The clusters below are in suggested order. The reasoning is in the last column o
 
 | Gap | Prevalence | Why it matters now | Area |
 |---|---|---|---|
-| **Build-time enforcement of server-only code.** A value import from a `.server.ts` companion into a component ships to the client. There is no `server-only` marker, and the client stubs for `void/db`, `kv`, `ai`, `queues`, `storage` and `isr` are silent no-ops. | Table stakes (6) | `.server.ts` holds loaders and DB access *and* exports the `Props` type, so a mistaken value import leaks server code. The fix: a client-environment resolve check with an import trace; allow `import type`; turn the silent stubs into errors. | [6](areas/06-server-api.md) |
+| **Build-time enforcement of server-only code.** A value import from a `.server.ts` companion into a component ships to the client. There is no `server-only` marker, and the client stubs for `void/db`, `kv`, `ai`, `queues`, `storage` and `isr` are silent no-ops. `void/flags` now fails the client build. | Table stakes (6) | `.server.ts` holds loaders and DB access *and* exports the `Props` type, so a mistaken value import leaks server code. The fix: a client-environment resolve check with an import trace; allow `import type`; turn the silent stubs into errors. | [6](areas/06-server-api.md) |
 
 ### B. Page protocol v2 (the foundation for most user-facing gaps)
 
@@ -84,21 +84,21 @@ The clusters below are in suggested order. The reasoning is in the last column o
 | **Layout server companions:** loaders, `head`, mode flags. | Table stakes (7) for loaders and for head | The biggest single unlock. Also gives subtree `ssr`/`prerender` inheritance (Common 4), parent-data access (Common 3) and nested middleware. Needs parallel execution coalesced into one response, per-layout revalidation (so every navigation doesn't re-run every layout), a page object keyed by layout, and in-place prop updates (layouts persist across navigations in all 4 adapters). Error boundaries no longer depend on this: `_error` and `_not-found` already render inside the surrounding layouts. | [1](areas/01-routing.md), [2](areas/02-rendering.md), [3](areas/03-data-loading.md), [9](areas/09-metadata-seo.md) |
 | **Promises anywhere in loader data**, started as soon as they're created | Common (5) | devalue is the wire, but only top-level `defer()` keys stream, and their resolvers start after the loader returns and the first chunk is built. | [3](areas/03-data-loading.md) |
 | **Custom serialization hooks** | Common (3) | devalue already keeps `Date`, `Map`, `Set`, `bigint`, `RegExp`, `URL`, `undefined` and cyclic references, and `InferProps` matches that. There is no reducer/reviver API for app types. | [3](areas/03-data-loading.md) |
-| **Actions return data to the caller** | Table stakes (7) | A plain return value is ignored today, and a non-page 2xx `Response` forces a full page load. Add an ephemeral typed `result` to mutation responses, exposed as `form.result` and from `action()`. | [4](areas/04-mutations.md) |
+| **Actions return data to the caller** | Table stakes (7) | Partial: `definePageAction(..., { reload: false })` puts the return value on `form.result` and `action()` `reply.result`, and skips the loader. A default action still ignores a plain return value, and a non-page 2xx `Response` still forces a full page load. | [4](areas/04-mutations.md) |
 
 ### C. Forms and mutations (depends on B)
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
-| **Forms that work without JavaScript** | Common (5) | React's `Form` renders a client function as its action. Vue, Svelte and Solid render a `<form>` with no `action`/`method` and call `preventDefault()`. The server already re-renders HTML for non-JS POSTs, and `withValidator` now accepts urlencoded and multipart bodies. What's missing: `method`/`action` attributes (with `?name`), a method override for PUT/PATCH/DELETE, and seeding `useForm` data and errors from the server page object. | [4](areas/04-mutations.md) |
+| **Forms that work without JavaScript** | Common (5) | React's `Form` renders a client function as its action. Vue, Svelte and Solid render a `<form>` with no `action`/`method` and call `preventDefault()`. The server already re-renders HTML for non-JS POSTs, `withValidator` accepts urlencoded and multipart bodies, and `form.errors` now includes those validation errors once the page loads. What's missing: `method`/`action` attributes (with `?name`), a method override for PUT/PATCH/DELETE, and seeding `useForm` data from the server page object. | [4](areas/04-mutations.md) |
 | **Concurrent submissions that don't navigate** | Common (3) | Every submission is a router visit, and a new visit aborts the previous one on the client while the server keeps running. Needs fetcher-style keyed submissions with tracked state. | [4](areas/04-mutations.md) |
-| **Targeted or opt-out revalidation** | Common (4–5) | The current loader always re-runs, even after a `ValidationError`. There is no "only these props" or "skip the loader", no invalidation by key, tag or URL, and deferred props stay stale after a mutation. | [3](areas/03-data-loading.md), [4](areas/04-mutations.md) |
+| **Targeted or opt-out revalidation** | Common (4–5) | A default action still re-runs the loader, even after a `ValidationError`. `reload: false` is the opt-out. There is still no "only these props", no invalidation by key, tag or URL, and deferred props stay stale after a mutation. | [3](areas/03-data-loading.md), [4](areas/04-mutations.md) |
 
 ### D. Streaming
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
-| **Deferred content as streamed HTML** (SEO, no-JS) | Table stakes (6; 5 stable) | When a page has deferred props, the React adapter cuts React's stream at the shell marker (`readDeferredShell`). Resolved content is then rendered on the client in all 4 adapters, so crawlers see only fallbacks. React fix: let React stream the resolved boundaries and keep the data scripts. Keep the property that status and head are settled before the first byte. | [2](areas/02-rendering.md) |
+| **Deferred content as streamed HTML** (SEO, no-JS) | Table stakes (6; 5 stable) | When a page has deferred props, pending keys become never-settling promises and React is aborted after the shell (`DEFERRED_SHELL_CANCEL_REASON`). Resolved content is then rendered on the client in all 4 adapters, so crawlers see only fallbacks. React fix: let React stream the resolved boundaries and keep the data scripts. Keep the property that status and head are settled before the first byte. | [2](areas/02-rendering.md) |
 | **Component streaming in the Vue and Solid adapters** | Varies by adapter | SolidStart streams by default; Nuxt's streaming is experimental. Svelte matches SvelteKit already. | [2](areas/02-rendering.md) |
 
 ### E. Server pipeline and request APIs
@@ -107,26 +107,25 @@ The clusters below are in suggested order. The reasoning is in the last column o
 |---|---|---|---|
 | **A server entry the app owns**, with control over pipeline stages | Table stakes (6) | User middleware always runs after Void's redirect, rewrite, header and auth stages. Expose those stages as composable Hono middleware. | [6](areas/06-server-api.md) |
 | **Documented cookie API** with secure defaults | Table stakes (7) | `hono/cookie` already works; mostly a docs job, or a thin wrapper. | [6](areas/06-server-api.md) |
-| **Request getter usable from deep code** | Common (5) | The internal AsyncLocalStorage `requestContext` already exists on every target. | [6](areas/06-server-api.md) |
-| **`after()`/`waitUntil` that works on every target** | Differentiator (2) | Cloudflare-only via `c.executionCtx` today, and undocumented. | [6](areas/06-server-api.md) |
+| **Request getter usable from deep code** | Common (5) | The internal AsyncLocalStorage `requestContext` already exists on every target. `requestLocal()` keeps a value for one request; it is not a request or cookie getter. | [6](areas/06-server-api.md) |
 
 ### F. Router and URL model
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
 | **Base path** | Table stakes (7) | Also a prerequisite for an asset prefix/CDN (Common 4) and for multi-zones. Touches `Link`, `routeUrl` types, static JSON URLs, edge rules and ISR keys. | [1](areas/01-routing.md), [13](areas/13-build-deploy.md) |
-| **Current-route introspection** (route id, pattern, matched chain) and static route metadata | Table stakes (6) / Common (4) | The page id and pattern are already known on the client; expose them through `useRouter()`. | [1](areas/01-routing.md) |
+| **Matched layout chain** and static route metadata | Common (4) | `useRouter().page` now exposes `id`, `pattern` and `params`. The matched layout chain is still not returned. | [1](areas/01-routing.md) |
 | **Navigation lifecycle hooks**, plus blocking that covers back/forward and programmatic navigation | Table stakes (6) / Common (5) | Today the only guard is `Link onNavigate`. | [1](areas/01-routing.md) |
-| **Segment features:** optional segments (5), zero-length catch-all (4), param matchers that affect matching (4), partial-segment params (4) | Common | One parser plus the client matcher. | [1](areas/01-routing.md) |
-| **URL/search changes without a loader re-run**, plus history `state`, shallow routing and modal routes | Common (4–5) | Every query change refetches today, and Vue remounts the page. | [1](areas/01-routing.md) |
-| **Skew recovery beyond navigations:** a reload when a chunk fails to load, coverage for static output, and an update signal | Differentiator (2) | Navigations already recover (5 of the 7 others handle skew). Each build has an id in `X-VoidPages-Build`, and another build's GET gets a reload. A chunk that still fails to load goes to the error boundary, prerendered pages of an `output: "static"` app carry no id, and nothing tells an idle tab that a new build is live. | [13](areas/13-build-deploy.md) |
+| **Segment features:** optional segments (5), zero-length catch-all (4), param matchers that affect matching (4) | Common | Partial-segment params such as `~[username]` now exist. Remaining: one parser plus the client matcher for optional segments, empty catch-alls and matchers. | [1](areas/01-routing.md) |
+| **URL/search changes without a loader re-run**, plus history `state` and modal routes | Common (4–5) | A regular query change still refetches. `shallow: true` skips the loader for a query or hash change on the current page, and `clientProps` can skip the loader on a client navigation. History `state` and intercepting routes are still missing. | [1](areas/01-routing.md) |
+| **Skew recovery beyond navigations:** coverage for static output, and an update signal | Differentiator (2) | Navigations already recover, and a failed page or layout import reloads the document once. Prerendered pages of an `output: "static"` app carry no id, and nothing tells an idle tab that a new build is live. | [13](areas/13-build-deploy.md) |
 
 ### G. Caching
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
 | **Visited-page client cache** with back/forward reuse | Common (5) | **Already implemented** as `cacheVisitedPageData` in the navigation engine but not exposed by any adapter plugin. | [5](areas/05-caching.md) |
-| **Request-scoped memoization** | Common (5) | Cheap with the existing `requestContext`. | [5](areas/05-caching.md) |
+| **Automatic fetch memoization** | Common (5) | `requestLocal()` is the public per-request store. There is still no automatic fetch memo like Next.js. | [5](areas/05-caching.md) |
 | **Cross-request data/function cache** | Common (4; 2 stable at runtime) | This is what makes logged-in traffic cheap, because any request with a cookie bypasses Void's page cache. | [5](areas/05-caching.md) |
 | **Pluggable cache provider**, which also brings the page cache to Node/Bun/Deno | Common (3) | Keep Void's safety rules in the core rather than in the provider. | [5](areas/05-caching.md), [13](areas/13-build-deploy.md) |
 | **A limit on how long stale pages are served** | Common (3–4) | Stale entries currently never expire. | [5](areas/05-caching.md) |
@@ -138,7 +137,7 @@ The clusters below are in suggested order. The reasoning is in the last column o
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
 | Head tag coverage: `meta` limited to name/property/content/charset; no `http-equiv`, `media` or `itemprop`; no `style`, `noscript` or `base`; no body-position scripts. Scripts and html/body attributes are not updated on client navigation. | Table stakes (6) | | [9](areas/09-metadata-seo.md) |
-| Head from components (React, Vue, Solid; Svelte works but is undocumented) | Common (5) | React renders inside `#app`, so React 19's metadata hoisting can't reach `<head>` during SSR. | [9](areas/09-metadata-seo.md) |
+| Crawler-visible head from components | Common (5) | `useHead()` exists in all four adapters and applies after hydration. Crawlers still need `head()`. Svelte `<svelte:head>` already works on SSR. React renders inside `#app`, so React 19's metadata hoisting can't reach `<head>` during SSR. | [9](areas/09-metadata-seo.md) |
 | Async `head()` | Common (3–4) | Await `headFn` in `protocol.ts`. | [9](areas/09-metadata-seo.md) |
 | Sitemap generation | Common (3) | | [9](areas/09-metadata-seo.md) |
 | Image optimization: a component plus a build-time pipeline and a pluggable runtime service (no sharp on Workers) | Common (4) | | [10](areas/10-assets.md) |
@@ -192,17 +191,17 @@ The roadmap should protect these:
   - view transitions in all 4 adapters;
   - non-GET `Link`s.
 - **Correct streaming semantics.** Status, headers and head are settled before the first byte, so there is no "200 on a streamed 404", no dropped headers and no head patch scripts. `c.status()` is the status of the rendered page, and an `HTTPException` renders `_error` or `_not-found` at that status.
-- **In-layout errors in all four adapters.** `pages/_error` and `pages/_not-found` take `{ status, message }`, the nearest directory wins, and surrounding layouts stay. Client navigations commit that page object instead of reloading. Retry is `useRouter().refresh()`.
+- **In-layout errors in all four adapters.** `pages/_error` and `pages/_not-found` take `{ error: { status, message, id, origin, stack? } }`, the nearest directory wins, and surrounding layouts stay. Client navigations commit that page object instead of reloading. Retry is `useRouter().refresh()`.
 - **devalue page data in all four adapters.** `Date`, `Map`, `Set`, `bigint`, `RegExp`, `URL`, `undefined`, and repeated or cyclic references survive rendering, hydration, navigation and deferred props. `InferProps` is the value the component receives.
 - **Deploy-time prerendering in the production Worker** that seeds the edge page cache before traffic switches. Unique.
 - **The most privacy-safe page cache in the set:**
-  - it bypasses on any cookie or authorization header;
-  - it refuses to store `Set-Cookie` or private responses;
+  - it bypasses on any cookie, authorization header, Access identity, `Range`, or `Accept: text/markdown`;
+  - it refuses to store `Set-Cookie`, private responses, or a CSP nonce;
   - it evicts a page that later turns private;
   - unlisted query params are never stored.
 
   Cache keys are scoped by deployment and by host.
-- **Config-level edge rules** (headers, redirects, rewrites, fallbacks, Netlify-style files). Richer than 5 of the 7 others, and they work identically on Node, Bun and Deno.
+- **Config-level edge rules** (headers, redirects, rewrites, fallbacks, Netlify-style files). Richer than 5 of the 7 others, and they work identically on Node, Bun and Deno. In Pages apps the client router applies `routing.rewrites`.
 - **Type coverage:**
   - one typed route map covers pages, HTTP and WebSocket routes, `c.rewrite()`, typed `fetch` and forms;
   - a page `query` schema types `routeUrl()`, `visit()` and `c.redirect()`, and `usePageQuery()` returns the validated output when the page opts in;
@@ -210,15 +209,17 @@ The roadmap should protect these:
   - Drizzle → validator → handler → client in one pipeline.
 - **`useForm` state.** Typed field errors, `hasChanges`, `recentlySuccessful`, `reset` variants, routing of errors by status, and 429-aware `Form`. Only SvelteKit's experimental remote `form` is comparable.
 - **Named actions on real HTTP methods** (PUT/PATCH/DELETE on the page URL).
-- **First-party SSE** on both server and client (`void/sse`), and **Hono-native middleware**: any Hono middleware works globally, per route or around a page.
+- **First-party SSE** on both server and client (`void/sse`), and **Hono-native middleware**: any Hono middleware works globally, per directory under `routes/`, per route or around a page.
 - **Env safety.** Schema validation, a per-key build error when client code reads a server key, and validation at deploy and at boot.
-- **Markdown pages in all 4 adapters:** Shiki, containers, a TOC, and frontmatter that becomes head tags.
+- **Markdown pages in all 4 adapters:** Shiki, containers including `::: code-group`, a TOC, and frontmatter that becomes head tags.
 - **Generators and agent onboarding:**
   - `void gen model|route|middleware|…`;
   - version-pinned docs in `node_modules`;
   - a managed `AGENTS.md`;
-  - skills linked into 16 agents' skill folders.
-- **Dev fidelity.** workerd in dev, persisted local resources, and a prompt to restart when a new binding is detected.
+  - skills linked into 18 agents' skill folders.
+- **Dev fidelity.** workerd in dev, persisted local resources, and a prompt to restart when a new binding is detected. New apps use Vite+, and starters get `vp check`.
+- **Request-scoped state and background work.** `requestLocal()` keeps a value for one request, and `waitUntil()` from `void` works on Cloudflare and on Node, Bun and Deno.
+- **Hashed assets and first-load chunks.** Fingerprinted CSS, fonts and other emitted assets are cached as immutable, not only JS chunks. Production first-load client chunks are grouped (`styles` / `vendor` / `shell` / `common` / `shared-lazy`) unless the app sets its own splitting.
 
 ---
 

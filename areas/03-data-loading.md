@@ -1,6 +1,6 @@
 # 3. Data loading
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default)
 
@@ -8,14 +8,14 @@
 
 ## At a glance
 
-- **Model.** Void is Inertia-style. Each page has exactly **one server-only `loader`** in its `.server.ts` companion. Every GET navigation fetches one JSON page object. There are no layout loaders, no client or isomorphic loaders, no component-level fetching, and no data cache beyond the prefetch cache. The model is easy to reason about and has no loader waterfalls. It is also the narrowest model of the eight.
-- **Biggest gap: layout and segment data.** All 7 peers let layouts or nested segments load their own data. In Void, cross-page data comes only from global middleware (`c.set('shared')` → `useShared()`), and that middleware runs on every navigation, mutation request and prefetch. It does not run again when the action re-runs the loader in the same response, so `shared` stays as the action left it (docs/guide/pages-routing/actions-and-forms.md).
+- **Model.** Void is Inertia-style. Each page has exactly **one server-only `loader`** in its `.server.ts` companion. A GET navigation fetches one JSON page object unless a still-valid prefetch, static `/_void/pages/*.json`, `clientProps`, or a shallow query/hash visit answers instead. There are no layout loaders and no isomorphic loaders. A page can export `clientProps` and a client `prefetch` from the component. The only client cache is the prefetch cache. The model is easy to reason about and has no loader waterfalls. It is also the narrowest model of the eight.
+- **Biggest gap: layout and segment data.** All 7 peers let layouts or nested segments load their own data. In Void, cross-page data comes only from global middleware (`c.set('shared')` → `useShared()`). That middleware runs on every navigation, mutation request and prefetch that reaches the server. `export const paths` and `c.isPageRequest()` can limit when it runs. A `clientProps` navigation skips middleware and keeps the last server `shared`. Middleware does not run again when the action re-runs the loader in the same response, so `shared` stays as the action left it (docs/guide/pages-routing/actions-and-forms.md).
 - **Serialization is devalue.** Page props, shared data and deferred values keep `Date`, `Map`, `Set`, `bigint`, `RegExp`, `URL`, `undefined`, and repeated or cyclic references (`docs/guide/pages-routing/loaders.md`, `pages/serialize.ts`). `InferProps` is that value. There is no hook for custom types. Three peers (Nuxt, SvelteKit, SolidStart) have one.
 - **Deferred data is solid but coarse.** `defer()` / `defer('group', fn)` stream, but only as **top-level** props. Resolvers start only **after** the loader returns and the first chunk is built, and after a mutation they keep their last values. React Router, TanStack Start, SvelteKit and SolidStart stream promises from anywhere in the returned data, and the work starts as soon as the promise is created.
 - **There is no invalidation model beyond "refresh this page".** Void has no targeted invalidation by key, tag or URL (5 peers have it), no automatic dependency tracking (3 peers), and no per-route revalidation policy (4 peers). With a single loader, `router.refresh()` already re-runs everything there is to re-run.
-- **The client cache is prefetch-only.** Back/forward navigation always refetches. Next.js, TanStack Start and SolidStart reuse cached data on back/forward. Void has an internal `cacheVisitedPageData` engine option, but no plugin option exposes it.
-- **Strengths to keep:** single-request navigation, `defer` groups (one resolver call feeds several props), four prefetch triggers with an SWR `cacheFor: [fresh, expire]` pair, an awaitable `router.prefetch()`, a static `/_void/pages/*.json` fast path, devalue props (`InferProps` matches the wire), per-route middleware around the loader, and one API across four UI libraries.
-- **Adapter split.** Deferred props are a `Promise` read with `use()` in React (with true Suspense streaming SSR) and a `{loading, value, error}` union in Vue, Svelte and Solid, whose component HTML is buffered.
+- **The client cache is prefetch-only.** Back/forward navigation refetches unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers. Next.js, TanStack Start and SolidStart reuse cached data on back/forward. Void has an internal `cacheVisitedPageData` engine option, but no plugin option exposes it.
+- **Strengths to keep:** single-request navigation, `defer` groups (one resolver call feeds several props), four prefetch triggers with an SWR `cacheFor: [fresh, expire]` pair, an awaitable `router.prefetch()`, a static `/_void/pages/*.json` fast path, devalue props (`InferProps` matches the wire), per-route middleware around the loader, `requestLocal()`, and one API across four UI libraries. `clientProps` can skip the loader on a client navigation.
+- **Adapter split.** Deferred props are a `Promise` read with `use()` in React and a `{loading, value, error}` union in Vue, Svelte and Solid. React streams the shell. With `defer()`, resolved Suspense HTML still does not stream (area 2). Vue, Svelte and Solid buffer component HTML.
 
 ## Gap list
 
@@ -31,9 +31,8 @@
 | Targeted invalidation by key, tag or URL | Next.js (`revalidateTag`/`updateTag`/`revalidatePath`), TanStack Start (`invalidate({ filter })`), Nuxt (`refreshNuxtData(keys)`), SvelteKit (`invalidate(url \| id)`), SolidStart (`revalidate(keys)`) | Common (5) | With one loader per page, the useful unit is "refresh these props" (partial reload by prop key) plus "invalidate cached pages matching X". |
 | Automatic dependency tracking | SvelteKit (params / url / search keys / parent / fetch), SolidStart (reactive), Nuxt (reactive keys and options) | Common (3) | Only matters after layout loaders and client caching exist. |
 | Per-route revalidation control | React Router (`shouldRevalidate`, `defaultShouldRevalidate`), TanStack Start (`staleTime`, `shouldReload`), Next.js (`cacheLife`), Nuxt (`getCachedData`) | Common (4) | Pairs with layout loaders. |
-| Request-scoped dedupe / memoization | Next.js (fetch memo, `React.cache`), Nuxt (keys), SolidStart (`query()`); SvelteKit remote query [exp] | Common (3 + 1 [exp]) | Needed once there are several loaders per request. |
 | Parent-data access from child loaders | SvelteKit (`parent()`), TanStack Start (`parentMatchPromise`, `beforeLoad` context), React Router (client `useRouteLoaderData`) | Common (3) | Depends on layout loaders. Mind SvelteKit's warning that a layout guard doesn't protect page loads unless they await the parent. |
-| Prefetch-aware loaders (intent flag or opt-out) | TanStack Start (`preload`/`cause`, route `preload: false`), SolidStart (`intent`), Next.js (`prefetch()`/`navigation()` [CC], `force-disabled`) | Common (3) | Cheap: document the `Purpose: prefetch` header or add `c.get('prefetch')`. |
+| Prefetch-aware loaders (opt-out) | TanStack Start (route `preload: false`), Next.js (`prefetch = 'force-disabled'` [CC]) | Common (3) | `c.isPrefetch()`, `c.isClientNavigation()` and `c.isPageRequest()` are documented (`docs/reference/api/types.md#c-ispagerequest`). Calling `c.isPrefetch()` stops a later navigation from reusing that prefetch. There is still no route-level way to skip the loader on prefetch. |
 | Deferred props refreshed after mutation | React Router (loaders re-run), TanStack Start (`invalidate`), SvelteKit (loads re-run) | Common (3) | Void strips deferred from mutation responses and keeps stale values (docs/guide/pages-routing/loaders.md). |
 | Deferred stream timeout | React Router (`streamTimeout`) | Differentiator (1) | Today a hung resolver keeps the response open. |
 
@@ -41,7 +40,7 @@
 
 - **Single-request, single-loader navigation.** There are no waterfalls and no fan-out, and the cost per navigation is predictable. Middleware and the loader share one Hono context, unlike React Router, where client submissions send a separate POST and GET.
 - **`defer('group', fn)`.** One resolver call feeds several props, with per-group error isolation. No peer has this as an API.
-- **Prefetch ergonomics.** Four triggers plus arrays, per-link `cacheFor`, and an SWR pair `[fresh, expire]`. Code and data load in parallel, and `router.prefetch()` is awaitable. Deferred data is resolved inline, so a prefetched transition is instant. Static builds have a `/_void/pages/*.json` fast path.
+- **Prefetch ergonomics.** Four triggers plus arrays, per-link `cacheFor`, and an SWR pair `[fresh, expire]`. Code and data load in parallel, and `router.prefetch()` is awaitable. Deferred data is resolved inline, so a prefetched transition is instant. Static builds have a `/_void/pages/*.json` fast path. `c.isPrefetch()` is documented, and a page can export a client `prefetch`.
 - **Typed end to end without codegen per page.** `InferProps<typeof loader>` matches the devalue round-trip, so a `Date` is a `Date` in the component. `Serialize<T>` still describes the JSON wire used by typed `fetch`.
 - **Per-route middleware around the loader** (`defineHandler(mw…, handler)`). It can edit the rendered page response after `next()`.
 - **Production masking of deferred errors.** Messages from `HTTPException` pass through, so internal details don't leak.
@@ -73,7 +72,7 @@
 
 | Framework | Server-only | Client-only | Isomorphic | How multiple loaders run | Notes |
 |---|---|---|---|---|---|
-| **Void** | `loader` (always) | — | — (typed `fetch` is isomorphic, but it is not a loader) | One loader per request. Order: edge rules → global middleware → per-route middleware (`defineHandler(mw…, handler)`, ≤5) → loader → `head()` → deferred resolvers | Runs on the document request, every client GET navigation (unless prefetched), `router.refresh()`, after every action (same response), and on prefetch. |
+| **Void** | `loader` (always) | `clientProps` can answer a client navigation from a client cache and skip the loader (`docs/guide/pages-routing/loaders.md#client-props`) | — (typed `fetch` is isomorphic, but it is not a loader) | One loader per request. Order: edge rules → global middleware → per-route middleware (`defineHandler(mw…, handler)`, ≤5) → loader → `head()` → deferred resolvers | Runs on the document request, every client GET navigation (unless prefetched, answered by `clientProps`, or a shallow query/hash visit), `router.refresh()`, after every default action (same response), and on prefetch. A `reload: false` action skips the loader. |
 | **Next.js** | Server Components | `use()` of a promise passed in props; SWR or Query | — | Layouts and pages render **in parallel**; `await`s inside one component waterfall | "Preload" pattern: call a deduped fetcher without `await`. |
 | **React Router** | `loader` | `clientLoader` (+ `clientLoader.hydrate = true` with `HydrateFallback`) | Pair `loader` + `clientLoader`; `serverLoader()` calls the server | Middleware runs first, sequentially; then **all matched loaders in parallel** | Parallel loaders mean a parent loader **cannot protect** its children. |
 | **TanStack Start** | via `createServerFn` | `ssr: false` | `loader` (server on SSR, browser on client navigation); `ssr: 'data-only'` | `beforeLoad` runs **serially** parent→child, then loaders run **in parallel** | A child can wait for its parent via `parentMatchPromise`. |
@@ -84,15 +83,15 @@
 
 **Behavioral differences that matter:**
 - With exactly one loader, Void can never have a loader waterfall or a fan-out. That advantage disappears once layout loaders exist, so any design for them needs React Router/SvelteKit-style parallel execution and coalescing into one request.
-- Void cannot skip the server for client-side data. React Router's `clientLoader`, TanStack Start's isomorphic loaders, SvelteKit's universal load, SolidStart's isomorphic query and Nuxt composables can all call third-party APIs directly from the browser, or merge in local state.
+- `clientProps` can skip the loader when the page can answer from a client cache. It is not a client loader: a full page load, `router.refresh()` and a form action still run the loader, and `undefined` falls back to the server. React Router's `clientLoader`, TanStack Start's isomorphic loaders, SvelteKit's universal load, SolidStart's isomorphic query and Nuxt composables can all call third-party APIs directly from the browser, or merge in local state.
 
-**Void gap: partial.** Server-only loading works. Client or isomorphic loaders are missing.
+**Void gap: partial.** Server-only loading works, and `clientProps` covers a client-cache hit. Client or isomorphic loaders are still missing.
 
 ### Loader arguments and request context
 
 | Framework | Params | Search/query | Request & headers | Cookies | Parent data | Abort signal | Per-request context | Knows it is a prefetch |
 |---|---|---|---|---|---|---|---|---|
-| **Void** | `c.req.param()` | `c.req.query()` / `queries()` | `c.req.header()`, `c.req.raw` | Hono `hono/cookie` helpers (not covered by Void docs) | n/a | `c.req.raw.signal`, raw `Request` (not documented for loaders) | `c.get/set`, typed via `CloudContextVariables`; `c.env`; `c.get('user'\|'session')` | Only the `Purpose: prefetch` request header (pages/navigation-engine.ts); not documented |
+| **Void** | `c.req.param()` | `c.req.query()` / `queries()` | `c.req.header()`, `c.req.raw` | Hono `hono/cookie` helpers (mentioned only in the D1 docs) | n/a | `c.req.raw.signal`, raw `Request` (not documented for loaders) | `c.get/set`, typed via `CloudContextVariables`; `c.env`; `c.get('user'\|'session')`; `requestLocal()` for per-request state (`docs/guide/request-state.md`) | `c.isPrefetch()`, `c.isClientNavigation()`, `c.isPageRequest()` (`docs/reference/api/types.md#c-ispagerequest`) |
 | **Next.js** | `params` prop (Promise) | `searchParams` prop (pages only) | `headers()`, read-only | `cookies()` | — (dedupe with `React.cache` or the fetch memo instead) | — | none documented; pass data through Proxy headers | `await prefetch()` / `await navigation()` stage functions keep work out of prefetches [CC] |
 | **React Router** | `params` | `url` (normalized), `request.url` (raw) | `request` | `createCookie().parse()` | none on the server (loaders are parallel) | `request.signal` | `context` (`RouterContextProvider`, set by middleware; reading an unset key throws) | not documented |
 | **TanStack Start** | `params` | via `loaderDeps` only (`search` goes to `beforeLoad`) | in server fns: `getRequest()`, `getRequestHeader()` | `getCookie()` in server fns | `parentMatchPromise`, merged `beforeLoad` context | `abortController` (shared by joined preload and navigation) | router `context` + server request context | `preload: true`, `cause: 'preload'` |
@@ -103,9 +102,9 @@
 
 **Behavioral differences that matter:**
 - Void's `c` is the full Hono context, so a loader can also set response headers, return redirects, or return a file. That is broader than React Router, TanStack Start or SvelteKit loader arguments. Per-route middleware (`defineHandler(mw…, handler)`) wraps the rendered page response, so it can edit the page after `next()`.
-- Only TanStack Start and SolidStart pass the loader an explicit **prefetch flag**. Void runs the full loader on prefetch, and the only way a loader can detect it is by reading an undocumented header. The docs tell users to "keep loaders free of side effects" (docs/guide/pages-routing/overview.md).
+- Void runs the full loader on prefetch unless `clientProps` answers. `c.isPrefetch()` is the documented flag. Calling it makes the following navigation run the loader again instead of reusing the prefetch. The docs tell users to "keep loaders free of side effects" (docs/guide/pages-routing/overview.md).
 
-**Void gap: partial.** Context is rich. Missing: a documented prefetch or intent flag, parent data (because there are no layout loaders), and documented cookie and abort-signal access.
+**Void gap: partial.** Context is rich, and the prefetch flag is documented. Missing: parent data (because there are no layout loaders), documented cookie helpers, and documented abort-signal access.
 
 ### Return types and serialization
 
@@ -128,7 +127,7 @@
 
 | Framework | Server (within one request) | Client | Notes |
 |---|---|---|---|
-| **Void** | No memo layer. N/A in practice with one loader. A `defer('group', fn)` group makes one resolver call for all its keys. Typed `fetch` to the app's own routes runs in-process but is not memoized | Prefetch cache keyed `METHOD:url`: concurrent prefetches share one promise, and a visit consumes a usable entry | pages/prefetch.ts |
+| **Void** | `requestLocal()` keeps one value per request (`docs/guide/request-state.md`). A `defer('group', fn)` group makes one resolver call for all its keys. Typed `fetch` to the app's own routes runs in-process but is not memoized unless the app caches it in a request local | Prefetch cache keyed `METHOD:url`: concurrent prefetches share one promise, and a visit consumes a usable entry. `clientProps` can skip the request when the page's client cache can answer | pages/prefetch.ts, docs/guide/request-state.md |
 | **Next.js** | `fetch` GET is memoized per render pass; `React.cache()`; `use cache: private` | Router cache; shared layouts deduplicated across prefetches (v16) | |
 | **React Router** | none documented; Single Fetch coalesces all loaders into one request | A fetcher cancels its own pending request; stale revalidations are discarded | |
 | **TanStack Start** | none for server fns or `fetch` (`React.cache` in RSC [exp]) | In-flight loader work for a match (path + params + `loaderDeps`) is shared by preload and navigation | Not shared across routes. |
@@ -137,13 +136,13 @@
 | **SolidStart** | `query()` request-scoped | Query cache by name + args | |
 | **Astro** | not documented | — | |
 
-**Void gap: partial.** This matters only once there are several data sources per request, such as layout loaders. Then Void would need request-scoped memoization like Next.js's `React.cache`, SolidStart's `query()` or Nuxt's keys.
+**Void gap: none** for a request-scoped store. `requestLocal()` is the public API. There is still no automatic fetch memo like Next.js.
 
 ### Client data cache (stale time, GC, keys)
 
 | Framework | What is cached | Key | Freshness default | Retention | Back/forward | Controls |
 |---|---|---|---|---|---|---|
-| **Void** | **prefetched page objects only** | `METHOD:url` (full URL including query) | `cacheFor` `'30s'`; `cacheFor: [fresh, expire]` serves stale entries while refetching in the background; `0` = single-use | Timer deletes the entry at `expire` | **refetch**: visited pages are not cached | `Link cacheFor`, plugin `prefetch.cacheFor`; `router.flush(url)`, `flushAll()`; any non-GET visit flushes everything. The engine's `cacheVisitedPageData` option (reuse visited GET page objects, SWR) exists but is **not wired** to any plugin option (pages/navigation-engine.ts; only `react/src/runtime/pages-client.ts` passes it through). |
+| **Void** | **prefetched page objects only** | `METHOD:url` (full URL including query) | `cacheFor` `'30s'`; `cacheFor: [fresh, expire]` serves stale entries while refetching in the background; `0` = single-use | Timer deletes the entry at `expire` | **refetch**: visited pages are not cached, unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers | `Link cacheFor`, plugin `prefetch.cacheFor`; `router.flush(url)`, `flushAll()`; any non-GET visit flushes everything. The engine's `cacheVisitedPageData` option (reuse visited GET page objects, SWR) exists but is **not wired** to any plugin option (pages/navigation-engine.ts; only tests pass it). |
 | **Next.js** | RSC payloads of visited and prefetched segments; layouts and loading states reused; pages not cached by default | segment | `cacheLife` `stale` (≥30 s enforced); `staleTimes` [exp]: dynamic 0 s, static 300 s | session; cleared by a hard refresh | reused | Any revalidation call from an action **clears the whole client cache**. |
 | **React Router** | **none** (docs call client caching "redundant" given revalidation) | — | — | — | refetch | DIY `clientLoader` cache; `unstable_fetch` `force-cache` on POP [exp]; HTTP cache |
 | **TanStack Start** | SWR router cache of loader data + preload lanes | path params + `loaderDeps` | `staleTime` 0 (background reload on re-entry); `preloadStaleTime` 30 s | `gcTime` 5 min; `preloadGcTime` 5 min | cached data shown, reloaded if stale | per route + router defaults; `shouldReload`; `staleReloadMode: 'background' \| 'blocking'` |
@@ -153,7 +152,7 @@
 | **Astro** | none (ClientRouter fetches full HTML) | — | — | — | HTTP cache | — |
 
 **Behavioral differences that matter:**
-- In Void, every back/forward or repeat visit runs the loader again. Next.js, TanStack Start and SolidStart reuse the data.
+- In Void, a back/forward or repeat visit runs the loader again unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers. Next.js, TanStack Start and SolidStart reuse the data.
 - Void's `[fresh, expire]` pair is the most ergonomic per-link SWR control here. It applies only to prefetched entries, and a background refresh updates the cache entry, not the page on screen.
 
 **Void gap: partial.** Missing: a visited-page cache with back/forward reuse (Next.js, TanStack Start, SolidStart), a cache key or invalidation API other than the URL, and GC/stale settings for visited data. The engine option is a cheap first step.
@@ -174,7 +173,7 @@
 **Behavioral differences that matter:**
 - Void's resolvers start only after the loader returns and after the initial HTML render or page JSON. That is later than in React Router, TanStack Start, SvelteKit or SolidStart, where a promise begins work as soon as the loader creates it. A deferred request in Void therefore never overlaps the loader's own `await`s or the SSR render.
 - Void's `defer('group', fn)` lets one slow call feed several props, a pattern no peer has as an API. Prefetch blocking on all deferred groups trades prefetch latency for an instant transition.
-- Adapter difference: React has true Suspense streaming SSR. Vue, Svelte and Solid buffer component HTML, and only the deferred data streams.
+- Adapter difference: React streams the shell. With `defer()`, resolved Suspense HTML still does not stream. Vue, Svelte and Solid buffer component HTML, and only the deferred data streams.
 - With `output: "static"`, the prerendered `/_void/pages/*.json` files carry deferred values already resolved. Page data parsed from HTML is not reused when it has deferred keys, and the (unexposed) visited-page cache skips deferred pages (pages/navigation-engine.ts). ISR caches the whole streamed response (area 5).
 
 **Void gap: partial.** Missing options: promises nested inside props, start-at-creation semantics (let `defer` take an already-started promise), a stream timeout (React Router `streamTimeout`), and re-resolving deferred props after a mutation (React Router, TanStack Start and SvelteKit re-run them).
@@ -198,7 +197,7 @@
 
 | Framework | Default on client GET navigation | Back/forward | Per-route control | Call-site control |
 |---|---|---|---|---|
-| **Void** | Always fetch the destination page object (loader + middleware) unless a usable prefetch entry exists | refetch | none | `Link prefetch` / `cacheFor`; `reloadDocument` |
+| **Void** | Fetch the destination page object unless a usable prefetch entry, `clientProps`, or a shallow query/hash visit answers | refetch, unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers | none | `Link prefetch` / `cacheFor`; `reloadDocument`; `shallow` |
 | **Next.js** | Layouts are reused (partial rendering); page segments are refetched unless still within their stale time | router cache | `cacheLife` stale; segment `export const prefetch` | `<Link prefetch>`; `router.prefetch(href, { kind })` [EXP: 16.5 canary] |
 | **React Router** (SSR) | **All active loaders** on every navigation | all loaders | `shouldRevalidate({ currentUrl, nextUrl, currentParams, nextParams, formMethod, formAction, formData, json, text, actionResult, actionStatus, defaultShouldRevalidate })` | `defaultShouldRevalidate` on `<Form>`, `<Link>`, `useSubmit`, `fetcher.submit`, `useNavigate` |
 | **TanStack Start** | SWR: show cached data, reload in the background when stale (`staleTime` 0) | cached | `staleTime`, `gcTime`, `shouldReload`, `staleReloadMode`, `loaderDeps` | `router.invalidate`, `router.load` |
@@ -224,13 +223,13 @@
 | **SolidStart** | Parent route `preload` + queries | `rootPreload` | Shared query keys | Query cache |
 | **Astro** | Layout frontmatter | Middleware `locals` | Props | Per request |
 
-**Void gap: missing** (see "Data-loading model" above). `useShared()` covers auth and the user, but it cannot load data for a section such as `/dashboard/**` without running for every request.
+**Void gap: missing** (see "Data-loading model" above). `useShared()` covers auth and the user. `paths` and `c.isPageRequest()` can limit when middleware runs, but they are not a layout loader and they do not give typed per-layout data.
 
 ### Preload hooks (prefetch × data)
 
 | Framework | Triggers | What a prefetch runs | Loader-side control | Freshness of prefetched data | Manual API |
 |---|---|---|---|---|---|
-| **Void** | `hover` (75 ms; also focus and `touchstart`), `click` (`mousedown`/`touchstart`), `mount`, `visible`, or an array (first trigger wins); default `false` | Page and layout chunks **in parallel with** the page JSON (loader runs; deferred resolved inline). Island targets get `<link rel=prefetch as=document>`. Static builds use `/_void/pages/*.json` | none (undocumented `Purpose: prefetch` header) | `cacheFor` (`'30s'`; `[fresh, expire]` SWR; `0` single-use) | `router.prefetch(dest, { cacheFor })`, awaitable |
+| **Void** | `hover` (75 ms; also focus and `touchstart`), `click` (`mousedown`/`touchstart`), `mount`, `visible`, or an array (first trigger wins); default `false` | Page and layout chunks **in parallel with** the page JSON (loader runs unless `clientProps` answers; deferred resolved inline). A page `prefetch` export can warm a client cache. Island targets get `<link rel=prefetch as=document>`. Static builds use `/_void/pages/*.json` | `c.isPrefetch()` (`docs/reference/api/types.md#c-ispagerequest`). No route-level skip of the loader | `cacheFor` (`'30s'`; `[fresh, expire]` SWR; `0` single-use); `router.isPrefetched(href)` | `router.prefetch(dest, { cacheFor })`, awaitable |
 | **Next.js** | viewport + hover; Partial Prefetching App Shell / per-link | RSC segments (static down to `loading.js`) | `export const prefetch = 'partial' \| 'force-disabled'`; `await prefetch()` / `await navigation()` [CC] | stale time; `onInvalidate` | `router.prefetch(href, { kind?, onInvalidate? })` |
 | **React Router** | `none` (default) \| `intent` \| `render` \| `viewport` | modules + loader data through `<link rel=prefetch>` / `modulepreload` | — | browser HTTP cache | `<PrefetchPageLinks page>` |
 | **TanStack Start** | `intent` (50 ms) \| `viewport` \| `render` | chunk + every `beforeLoad` + `loader` | `preload` / `cause` args; route `preload: false` skips the loader | `preloadStaleTime` 30 s, `preloadGcTime` 5 min; navigation re-runs `beforeLoad` but can reuse loader data | `router.preloadRoute()`, `loadRouteChunk()` |
@@ -239,4 +238,4 @@
 | **SolidStart** | hover (~20 ms) / focus | route `preload` with `intent: 'preload'` | `intent` | 5 s | `usePreloadRoute()(url, { preloadData })` |
 | **Astro** | hover / tap / viewport / load | full HTML document | — | HTTP cache | `prefetch(url, { eagerness })` (`clientPrerender` [exp]) |
 
-**Void gap: partial.** Prefetching is strong. Missing: a documented prefetch flag for loaders (TanStack Start, SolidStart), and per-route opt-out of data prefetch (TanStack Start route `preload: false`, Next.js `force-disabled`).
+**Void gap: partial.** Prefetching is strong. `c.isPrefetch()` is documented. Missing: a per-route opt-out of data prefetch for a page that does not export `clientProps` (TanStack Start route `preload: false`, Next.js `force-disabled`).

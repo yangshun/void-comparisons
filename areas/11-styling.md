@@ -1,6 +1,6 @@
 # 11. CSS & styling
 
-**Versions:** Void 1.12.0 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Markers:** (unverified) not confirmed in docs or source
 
@@ -10,7 +10,7 @@
 
 ## At a glance
 
-- **CSS delivery is solid.** Regular pages link only their own CSS (entry + layout chain + page). Dev SSR inlines CSS as nonce'd `<style>` tags, so there is no FOUC in any of the 4 adapters.
+- **CSS delivery is solid.** Regular pages link only their own CSS (entry + layout chain + page, plus CSS for lazy components the server render actually loaded). Dev SSR inlines CSS as nonce'd `<style>` tags, so there is no FOUC in any of the 4 adapters.
 - **Missing:** production critical-CSS inlining (Nuxt, SvelteKit and Astro have it stable), CSS-in-JS SSR hooks, and documentation for Tailwind and preprocessors.
 - **Island and Markdown pages share one production stylesheet**, so they don't get per-page CSS the way regular pages do.
 
@@ -35,7 +35,7 @@
 
 | Framework | Per-route splitting | Order | Removal on client navigation | Production inlining / critical CSS | Dev FOUC |
 |---|---|---|---|---|---|
-| **Void** | **Regular pages:** CSS collected from the client entry + the page's layout chain + the page's manifest keys, so a page links only its own CSS (`pageCssKeys` in packages/void/src/router/compile.ts; `collectRouteCss` in packages/void/src/runtime/routing/assets.ts). **Island and Markdown pages:** one **shared** production stylesheet for all island pages and their layouts, layouts first (packages/void/src/pages/islands-plugin.ts `islandStyleRoots`). | Dev: root phases, entry → layouts → page. Prod: manifest import-graph order. | No removal logic found in the client runtime (`stylesheet` grep in `packages/void/src/pages` and the adapters). Inferred: route CSS loaded by a client navigation stays. | **None**: only `<link rel="stylesheet">` | **Avoided in all 4 adapters:** dev SSR inlines `.css .scss .sass .less .styl .stylus .pcss .postcss` (and Vue/Svelte style blocks) as `<style data-vite-dev-id nonce>` and patches CSP `style-src` (packages/void/src/pages/dev-css-assets.ts, protocol.ts) |
+| **Void** | **Regular pages:** CSS collected from the client entry + the page's layout chain + the page's manifest keys, plus CSS for lazy components the server render actually loaded (`importedCss` / `renderedCss`), so a page links only its own CSS (`pageCssKeys` in packages/void/src/router/compile.ts; `collectRouteCss` in packages/void/src/runtime/routing/assets.ts). **Island and Markdown pages:** one **shared** production stylesheet for all island pages and their layouts, layouts first (packages/void/src/pages/islands-plugin.ts `islandStyleRoots`). | Dev: root phases, entry → layouts → page. Prod: a file's imports come before its own stylesheets, so a page can override imported component CSS. On client navigation, layout stylesheets are added before the page's (`pages/navigation-engine.ts` `loadPage`). | No removal logic found in the client runtime (`stylesheet` grep in `packages/void/src/pages` and the adapters). Inferred: route CSS loaded by a client navigation stays. | **None**: only `<link rel="stylesheet">` | **Avoided in all 4 adapters:** dev SSR inlines `.css .scss .sass .less .styl .stylus .pcss .postcss` (and Vue/Svelte style blocks) as `<style data-vite-dev-id nonce>` and patches CSP `style-src` (packages/void/src/pages/dev-css-assets.ts, protocol.ts) |
 | Next.js | Chunked per route; `cssChunking` (experimental) | Import order | **Global CSS is not removed** on navigation (React stylesheet integration) | `inlineCss` (experimental) | Not documented |
 | React Router | Route-module side-effect imports, or a `links` export (`?url`) → `<Links>` | — | `links` are aggregated over matched routes, so they drop out when the route leaves (inferred) | None | Root `Layout` keeps `<Links>` from remounting |
 | TanStack Start | Start manifest links CSS for matched routes via `HeadContent`. Placement scopes it (root, layout, leaf). `import()`/`lazy` CSS is not in SSR links. | Placement | Head links unload with the route | **Experimental** `server.build.inlineCss`: one `<style>` for matched routes, prod SSR only; per-request `handler(req, { inlineCss })`; `url()` rebased; needs a CSP nonce | Styled before hydration (manifest links) |

@@ -1,6 +1,6 @@
 # 14. Dev tooling & observability
 
-**Versions:** Void 1.13.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
 
 **Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default) · (src) found in Void's source but not in its docs · (unverified) not confirmed in docs or source
 
@@ -10,7 +10,7 @@
 
 - **The dev loop is strong where it matters for an edge-first framework.** The app runs in **workerd** via `@cloudflare/vite-plugin`, with persisted local D1/KV/R2 and an optional remote-bindings mode. That is on par with or ahead of the others: React Router, TanStack, SolidStart and Astro also run workerd for Cloudflare; Next.js is Node-only; SvelteKit only emulates bindings.
 - **Server-code edits** take effect on the next request without a restart, but nothing refreshes the page's data automatically. React Router's Hot Data Revalidation and Next.js's Server Component refresh do.
-- **Error overlay exists but is undocumented and server-only.** Dev 500 document responses get an overlay with the `cause` chain and stack frames linked via `vscode://` (src). Client runtime errors get nothing beyond the console; compile errors use Vite's overlay.
+- **Error overlay exists but is undocumented and server-only.** The default 500 document is the fallback screen, which in development shows the message and stack. The overlay still injects into a custom `public/500.html`, with the `cause` chain and stack frames linked via `vscode://` (src). Client runtime errors go to `reportError()` with `pageErrorId`; compile errors use Vite's overlay.
 - **Biggest gaps:**
   - No in-browser devtools or route/cache inspector (5/7 have one).
   - No server error-reporting hook (4/7, +2 partial).
@@ -19,21 +19,21 @@
   - No web-vitals helper (1/7), bundle analyzer (2/7) or configurable logger (1/7).
 - **Clearly ahead in two places:**
   - **Generators.** `void gen model|route|middleware|ssr|migration|cron|queue`; no other framework documents in-project generators (Nuxt `nuxt add` is unverified).
-  - **Agent onboarding.** Bundled version-matched docs, a managed `AGENTS.md` section, and two skills auto-linked into 16 detected agents' skill dirs. Only Next.js is comparable; it adds a built-in app-aware MCP endpoint, which Void lacks.
-- **Type generation is on par** (`void prepare`, automatic in dev/build); there is no `typecheck` wrapper (Nuxt, SvelteKit, Astro have one).
-- **Observability is platform-shaped.** It consists of a structured JSON logger (`void/log`) plus `void project logs/requests`. There are no framework hooks, so third-party APM/Sentry integrations have nowhere to attach (Next.js, React Router, SvelteKit, Nuxt all have one).
+  - **Agent onboarding.** Bundled version-matched docs, a managed `AGENTS.md` section, and two skills auto-linked into 18 detected agents' skill dirs. Only Next.js is comparable; it adds a built-in app-aware MCP endpoint, which Void lacks.
+- **Type generation is on par** (`void prepare`, automatic in dev/build). New Vite+ starters have `vp check`, which formats, lints and typechecks. There is still no `void check` CLI (Nuxt, SvelteKit, Astro have a typecheck wrapper).
+- **Observability is platform-shaped.** It consists of a structured JSON logger (`void/log`) plus `void project logs/requests`. `void project analytics` reports page views on a Void platform, or zone analytics on direct Cloudflare. There are no framework hooks, so third-party APM/Sentry integrations have nowhere to attach (Next.js, React Router, SvelteKit, Nuxt all have one).
 
 ## Gap list
 
 | Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
 |---|---|---|---|
 | In-browser devtools (route, page-data, cache inspection) | Next.js DevTools + Navigation Inspector [CC]; TanStack Router devtools; Nuxt DevTools; SolidStart dev overlay (server-fn inspector); Astro Dev Toolbar (extensible) | Common (5) | Must be UI-library-agnostic (4 adapters) → Astro-style web-component toolbar. Data already exists: page object, `X-Void-Routing`, `x-isr-cache`, bindings, dev email inbox, cron/queue triggers. |
-| Server error-reporting hook | Next.js `onRequestError`; React Router `handleError`; Nuxt Nitro `error` hook; SvelteKit `handleError` (+ TanStack, SolidStart partial) | Common (4) | Hook into `app.onError` and the deferred-stream/action error paths; needs `waitUntil` on Workers; must also see masked production errors. |
-| Client error-reporting hook | Next.js `instrumentation-client`; React Router `HydratedRouter onError`; SvelteKit client `handleError` | Common (3) | Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
+| Server error-reporting hook | Next.js `onRequestError`; React Router `handleError`; Nuxt Nitro `error` hook; SvelteKit `handleError` (+ TanStack, SolidStart partial) | Common (4) | Server failures already write a structured `void/log` JSON line. Still no app hook. Hook into `app.onError` and the deferred-stream/action error paths; needs `waitUntil` on Workers; must also see masked production errors. |
+| Client error-reporting hook | Next.js `instrumentation-client`; React Router `HydratedRouter onError`; SvelteKit client `handleError` | Common (3) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
 | Instrumentation / OpenTelemetry | Next.js (`register()` + built-in spans), SvelteKit (`tracing.server` + `instrumentation.server.js`), React Router (stable `instrumentations` wrap API); TanStack [exp] recipe | Common (3) | Startup hook must run before app code in workerd and in Node. Span points: rules, middleware, handler/loader, action, render, ISR. Consider React Router's read-only wrap model (can't break requests). |
 | MCP server | Next.js built-in `/_next/mcp` (app-aware); Nuxt and Astro hosted docs MCP; SvelteKit `sv add mcp` | Common (4) | The highest value is a dev-server MCP (errors, logs, routes, bindings, resources, deploy status), which builds on the skills Void already ships. App-aware MCP alone is a Differentiator. |
 | Auto data refresh on server-code edits | React Router Hot Data Revalidation; Next.js Server Component refresh | Differentiator (2) | A dev-only HMR event from the worker environment → client `router.refresh()`; respects `preserveState`. |
-| Client runtime error overlay / documented overlay | Next.js (server+client+build, source-mapped); SolidStart `devOverlay`; Astro overlay | Common (3) | Void's server overlay exists (undocumented, VS Code links only). Extend it to client errors and make the editor configurable. |
+| Client runtime error overlay / documented overlay | Next.js (server+client+build, source-mapped); SolidStart `devOverlay`; Astro overlay | Common (3) | Void's server overlay exists (undocumented, VS Code links only) and injects into a custom `public/500.html`. The default 500 uses the fallback screen. Extend it to client errors and make the editor configurable. |
 | Web vitals helper | Next.js `useReportWebVitals` (with soft-nav fields) | Differentiator (1) | Navigation IDs are already in the client engine. |
 | Bundle analyzer | Next.js `next analyze`; Nuxt `nuxt analyze` | Differentiator (2) | Add Worker-size reporting against Workers limits. |
 | Build timings / profiling | Next.js `--profile`/`--debug`; React Router `--profile`; Astro `--timings` | Common (3) | Prerender and deploy-time prerender timings are a natural first target. |
@@ -42,7 +42,7 @@
 | Add-on / integration installer | `astro add`, `sv add`, `nuxt module add` | Common (3) | Could cover auth, DB dialect switch, adapters, Tailwind. |
 | Upgrade codemods | `next upgrade` + `@next/codemod`; `nuxt upgrade`; `sv migrate` | Common (3) | `void migrate` covers config only. |
 | Template / example flag on create | Next.js `--example`, React Router `--template`, Astro `--template`, SolidStart templates, TanStack `gitpick` | Common (5) | Void has 4 starters × 4 frameworks. |
-| Typecheck wrapper | `nuxt typecheck`, `svelte-check`, `astro check` | Common (3) | Per-adapter checker differs (tsc / vue-tsc / svelte-check). |
+| Typecheck wrapper | `nuxt typecheck`, `svelte-check`, `astro check` | Common (3) | New Vite+ starters ship `vp check`. Still no `void check` CLI, and existing plain-Vite apps get no starter scripts. Per-adapter checker differs (tsc / vue-tsc / svelte-check). |
 | Agent-aware dev server (background mode, lock file, JSON logs, health) | Astro (full), Next.js (lock file) | Differentiator (2) | `/__void/ping` exists internally. |
 | Coded diagnostics + debugging guide | Next.js messages, Nuxt error codes, SvelteKit catalog, Astro error reference; debugging guides (Next.js, Nuxt, SvelteKit) | Common (4) | Document `VOID_INSPECTOR_PORT`. |
 | Page/layout generator | Nuxt `nuxt add` (unverified) | Differentiator (0–1) | Trivial given `gen ssr` exists. |
@@ -50,8 +50,9 @@
 ## Where Void is ahead
 
 - **In-project generators for full-stack building blocks.** `void gen model` (Drizzle table + CRUD routes with an auto-detected validator), `route`, `middleware` (auto-ordered), `ssr` per UI library, `migration`, `cron`, `queue`. None of the other 7 documents in-project generators.
-- **Agent onboarding without extra installs.** Version-pinned docs in `node_modules/void/docs/`, a managed `AGENTS.md` section, and 2 skills auto-linked into 16 agents' skill directories at `void init`, all reading the installed docs. Only Next.js is comparable; its skills are installed separately.
-- **Production-shaped local runtime by default.** workerd, persisted local D1/KV/R2 (`persistTo`), a remote-bindings switch (`remote` / `VOID_REMOTE=1`), auxiliary Workers, and a dev email inbox plus cron/queue triggers. Plus a **binding-detection toast with one-click dev-server restart**, which is unique.
+- **Agent onboarding without extra installs.** Version-pinned docs in `node_modules/void/docs/`, a managed `AGENTS.md` section, and 2 skills auto-linked into 18 agents' skill directories at `void init`, all reading the installed docs. Only Next.js is comparable; its skills are installed separately.
+- **New apps use Vite+.** Starters get `vp check`, `vp lint` and `vp fmt`.
+- **Production-shaped local runtime by default.** workerd, persisted local D1/KV/R2 (`persistTo`), a remote-bindings switch (`remote` / `VOID_REMOTE=1`, plugin option `remoteBindings`), auxiliary Workers, and a dev email inbox plus cron/queue triggers. Plus a **binding-detection toast with one-click dev-server restart**, which is unique.
 - **Edge-rule and cache debugging headers.** `X-Void-Routing` (matched rule and declaring file), `X-Void-No-Match`, `x-isr-cache` (undocumented). Rule files hot-reload without a restart.
 - **Env validation tooling.** `void env check [--remote]` with value redaction, plus build-time guards against shipping server keys.
 - **Structured logging aligned with first-party log tooling.** One JSON line per call with `child()` field binding, filterable by message and fields in `void project logs`.
@@ -63,7 +64,7 @@
 
 | Framework | Command / engine | Client HMR | Server-code edits | Runtime fidelity in dev | Notable options |
 |---|---|---|---|---|---|
-| **Void** | `vite dev` / `vp dev` (Vite 8) | Via each adapter's Vite plugin: React Fast Refresh (preamble injected into SSR HTML, src `runtime/routing/assets.ts`), `@vitejs/plugin-vue`, `vite-plugin-svelte`, `vite-plugin-solid`. **Island pages and `.md` pages force a full reload** (no client HMR). | Content edit → module invalidated, re-evaluated in workerd **on the next request** (no restart, no browser refresh, no data refresh). File add/remove under routes/pages → route module regenerated + full reload. `_redirects`/`_headers` change → rules re-merged + full reload. `env.ts` change → full reload. **New binding import detected (DB/KV/storage/AI/sandbox/email/auth) → in-page toast with click-to-restart** (src `plugin-restart.ts`, `/__void/restart` with a per-server token). | **Cloudflare target: workerd** (`@cloudflare/vite-plugin`), local D1/KV/R2 persisted to `.void/` (`voidPlugin({ persistTo })`), `remote: true` / `VOID_REMOTE=1` = deployed D1/KV/R2; Workers AI always remote. `auxiliaryWorkers` run alongside. Node target: Node. `vite preview` = workerd with local bindings (CF) or `app.js` (Node). | Dev email inbox, dev trigger endpoints for cron/queues (out of scope); undocumented `VOID_INSPECTOR_PORT` (workerd inspector port, `false` disables; src `index.ts`). |
+| **Void** | New apps use `vp dev`. Existing plain-Vite apps can still use `vite dev`. Void requires Vite `^8.4.2`. | Via each adapter's Vite plugin: React Fast Refresh (preamble injected into SSR HTML, src `runtime/routing/assets.ts`), `@vitejs/plugin-vue`, `vite-plugin-svelte`, `vite-plugin-solid`. **Island pages and `.md` pages force a full reload** (no client HMR). | Content edit → module invalidated, re-evaluated in workerd **on the next request** (no restart, no browser refresh, no data refresh). File add/remove under routes/pages → route module regenerated + full reload. `_redirects`/`_headers` change → rules re-merged + full reload. `env.ts` change → full reload. **New binding import detected (DB/KV/storage/AI/sandbox/email/auth) → in-page toast with click-to-restart** (src `plugin-restart.ts`, `/__void/restart` with a per-server token). | **Cloudflare target: workerd** (`@cloudflare/vite-plugin`), local D1/KV/R2 persisted to `.void/` (`voidPlugin({ persistTo })`), `remote: true` / `VOID_REMOTE=1` / `voidPlugin({ remoteBindings })` = deployed D1/KV/R2; Workers AI always remote. Builds and in-process prerender previews default remote bindings off. `auxiliaryWorkers` run alongside. Node target: Node. `vite preview` = workerd with local bindings (CF) or `app.js` (Node). | Dev email inbox, dev trigger endpoints for cron/queues (out of scope); undocumented `VOID_INSPECTOR_PORT` (workerd inspector port, `false` disables; src `index.ts`). |
 | **Next.js** | `next dev` (Turbopack default; `--webpack`) | Fast Refresh JS/TS/CSS | **Server Component edits refresh** (HMR fetch cache) | Node only | `-p`/`-H`, `--experimental-https[-key\|-cert\|-ca]`, persistent Turbopack FS cache, `.next/dev/lock` (a second `next dev` prints the running server), `allowedDevOrigins`, dev and build can run concurrently, memory knobs [exp] |
 | **React Router** | `react-router dev` (Vite) | Fast Refresh; route exports HMR-compatible; an extra custom export forces a full reload | **Hot Data Revalidation**: loaders affecting the current page re-run with no reload | workerd via `@cloudflare/vite-plugin`; Node otherwise | Vite flags; `unstable_optimizeDeps` [exp]; middleware-mode custom servers |
 | **TanStack** | `vite dev` / `rsbuild dev` | Vite/Rsbuild | Not documented | workerd via Cloudflare plugin; Netlify plugin emulates the platform | Route tree regenerated on file change |
@@ -87,7 +88,7 @@
 
 | Framework | Server errors | Client runtime errors | Build/compile errors | Editor links | Extras |
 |---|---|---|---|---|---|
-| **Void** | **Yes, undocumented** (src `runtime/routing/errors.ts`). Dev **500** HTML document responses (GET/HEAD, not `/api`, no extension, HTML-accepting) get an injected overlay: status, error + **`cause` chain** (depth-capped), parsed stack frames, minimize/restore. Also injected into a custom `public/500.html`. JSON/API/page-data error responses get none. A client navigation hitting a 500 falls back to a full document load, which then shows the overlay. | **None** (console only) | Vite's overlay (Vite behavior) | `vscode://file/…:line:col` only (no editor setting) | Same in all 4 adapters (server-side). `HTTPException` responses bypass it. |
+| **Void** | **Yes, undocumented** (src `runtime/routing/errors.ts`). The default 500 document is the fallback screen, which in development shows the message and stack. The overlay injects into a custom `public/500.html` when that page is served as HTML: status, error + **`cause` chain** (depth-capped), parsed stack frames, minimize/restore. JSON/API/page-data error responses get none. | Browser failures go to `reportError()` with `pageErrorId`. There is still no client overlay. | Vite's overlay (Vite behavior) | `vscode://file/…:line:col` only (no editor setting) | Same in all 4 adapters (server-side). `HTTPException` responses bypass it. |
 | **Next.js** | Yes, source-mapped | Yes | Yes | Yes | [Cache Components] blocking-route insights with fix cards linking `/docs/messages/*` and a **Copy prompt** for agents; **Vulnerability Insight** for a known CVE in the installed version; `logging.browserToTerminal` |
 | **React Router** | Unsanitized errors shown in `ErrorBoundary` in dev | Error boundary | Vite overlay (unverified) | — | — |
 | **TanStack** | Not documented | — | Vite (unverified) | — | Import-protection violations print traces + code frames; dev "mock" mode keeps the app running |
@@ -108,7 +109,7 @@
 
 | Framework | In-browser panel | Route inspection | Cache / data inspection | Other |
 |---|---|---|---|---|
-| **Void** | **None** (grepped "devtools") | Dev-only **`X-Void-Routing`** response header (matched rule, destination and declaring file; `pass-through`); `X-Void-No-Match: 1` on unmatched requests; `.void/` route types. No route list command (`void info` lists resource names only). | **`x-isr-cache: HIT\|MISS\|STALE`** response header (undocumented, src `packages/isr`) | Binding-detection restart toast |
+| **Void** | **None** (grepped "devtools") | Dev-only **`X-Void-Routing`** response header (matched rule, destination and declaring file; `pass-through`); `X-Void-No-Match: 1` on unmatched requests; `.void/` route types. No route list command. `void info` lists Durable State, WebSocket and Workflow definitions with source file, name, Worker class and binding. | **`x-isr-cache: HIT\|MISS\|STALE`** response header (undocumented, src `packages/isr`) | Binding-detection restart toast |
 | **Next.js** | **Next.js DevTools** indicator (`devIndicators: { position }` or `false`), shows whether a route is static or dynamic | MCP `get_routes`; [Cache Components] **Navigation Inspector** freezes page-load and client-nav shells | — | Node inspector link from the overlay; React DevTools recommended |
 | **React Router** | None | `react-router routes [--json]` (CLI route tree) | — | — |
 | **TanStack** | **`@tanstack/react-router-devtools`**: `TanStackRouterDevtools` (dev-only), `…InProd`, `…Panel`; options `initialIsOpen`, `position`, `panelProps`, `shadowDOMTarget`, `containerElement`… | Router state, matches, masked routes (actual URL) | Router cache via panel | No server-function/middleware devtools |
@@ -129,7 +130,7 @@
 
 | Framework | Generate | Automatic | Type-check command |
 |---|---|---|---|
-| **Void** | `void prepare` (all `.void/` types + TS config, no dev/build), `void env types` (`.void/env.d.ts`), `void init --tsconfig` | During `vite dev`/`vite build` | None (run `tsc`/`vue-tsc`/`svelte-check` yourself; not found) |
+| **Void** | `void prepare` (all `.void/` types + TS config, no dev/build), `void env types` (`.void/env.d.ts`), `void init --tsconfig` | During `vite dev`/`vite build` | New Vite+ starters have `vp check` (format, lint, typecheck). No `void check` CLI. Existing plain-Vite apps run `tsc`/`vue-tsc`/`svelte-check` themselves. |
 | **Next.js** | `next typegen` | dev/build | — (`next lint` removed in 16) |
 | **React Router** | `react-router typegen [--watch] [--config] [--mode]` | dev | — |
 | **TanStack** | `tsr generate` / `tsr watch` (Router CLI setups) | plugin | — |
@@ -138,13 +139,13 @@
 | **SolidStart** | None needed | — | — |
 | **Astro** | `astro sync` (also hotkey `s`) | dev | **`astro check`** |
 
-**Void gap:** none for generation. Minor: no `void check`/typecheck wrapper (Common: Nuxt, SvelteKit, Astro). This matters more for Void because Vue/Svelte SFCs need different checkers.
+**Void gap:** none for generation. Partial for typecheck: new Vite+ starters have `vp check`. Still no `void check` CLI (Common: Nuxt, SvelteKit, Astro). This matters more for Void because Vue/Svelte SFCs need different checkers.
 
 ### Scaffolding and generators
 
 | Framework | Create CLI options | Add-on / integration installer | In-project generators | Upgrade / migration |
 |---|---|---|---|---|
-| **Void** | `npm create void@latest` / `void init` with `--toolchain vite-plus\|vite`, `--framework react\|vue\|svelte\|solid`, `--starter sqlite\|postgresql\|mysql\|static`, `--deploy cloudflare\|void\|none`, `--tsconfig`, `--github` (Actions deploy workflow), `--git/--no-git`. Vite+ is the recommended toolchain, and its starters configure `@cloudflare/oxlint-config` in `vite.config.ts` for `vp lint` (`cli/template.ts`); plain Vite starters get no linter. New Vue starters use TypeScript 6. `create-void` delegates to `void init`. Also sets up agents. | None | **`void gen model <name> [col:type[?]…]`** (Drizzle table + list/create/get-by-id routes; validator auto-detected: valibot/zod/arktype), **`gen route <path> [--methods]`**, **`gen middleware <name>`** (auto-numbered `01.auth.ts`), **`gen ssr [--react\|--vue\|--svelte\|--solid]`**, **`gen migration`**, **`gen cron`**, **`gen queue`**. No page/layout/component generator. | `void migrate` (legacy `void.json`/`wrangler.json(c)` → `void.config.ts` + `void.lock.json`) |
+| **Void** | `npm create void@latest` / `void init` with `--framework react\|vue\|svelte\|solid`, `--starter sqlite\|postgresql\|mysql\|static`, `--deploy cloudflare\|void\|none`, `--tsconfig`, `--github` (Actions deploy workflow), `--git/--no-git`. New apps use Vite+. `--toolchain vite-plus` is accepted with no effect; any other `--toolchain` value throws. Starters get `check` / `lint` / `format` (`vp check`, `vp lint`, `vp fmt`) and `@cloudflare/oxlint-config` with `typeCheck: true` (`cli/template.ts`). Existing plain-Vite apps keep their toolchain. Vue starters still use TypeScript `^6.0.3`; other starters use TypeScript `^7.0.2`. `create-void` delegates to `void init`. Also sets up agents. | None | **`void gen model <name> [col:type[?]…]`** (Drizzle table + list/create/get-by-id routes; validator auto-detected: valibot/zod/arktype), **`gen route <path> [--methods]`**, **`gen middleware <name>`** (auto-numbered `01.auth.ts`), **`gen ssr [--react\|--vue\|--svelte\|--solid]`**, **`gen migration`**, **`gen cron`**, **`gen queue`**. No page/layout/component generator. | `void migrate` (legacy `void.json`/`wrangler.json(c)` → `void.config.ts` + `void.lock.json`) |
 | **Next.js** | `create-next-app`: `--ts/--js`, `--tailwind`, `--react-compiler`, `--cache-components`, `--eslint/--biome/--no-linter`, `--app`, `--api`, `--src-dir`, `--empty`, `--turbopack/--webpack`, `--import-alias`, `--use-*`, **`--example`**, `--skip-install`, `--disable-git`, **`--agents-md`**, `--agent-feedback` | — | None | **`next upgrade [--revision] [--agent …]`**, `@next/codemod` |
 | **React Router** | `create-react-router --template <repo>` | — | None (`react-router reveal` ejects entry files) | — |
 | **TanStack** | `@tanstack/cli create` (package manager, add-ons); TanStack Builder (web, AI-first); `gitpick` examples | Add-ons at create time | None (auto-filled `createFileRoute` paths) | — |
@@ -167,7 +168,7 @@
 
 | Framework | Bundled version-pinned docs | `AGENTS.md` management | Skills | MCP | `llms.txt` | Agent-aware CLI / dev server |
 |---|---|---|---|---|---|---|
-| **Void** | **`node_modules/void/docs/`** (synced at package build) | **`void init`** creates or updates a Void section in `AGENTS.md`; asks first in existing projects and keeps user text; skipped in CI/non-interactive | **2 skills** (`void`, `migrate-vite-cloudflare-to-void`) **auto-linked** into detected agent dirs. 16 agents (src `cli/agents.ts`): Claude Code, Amp, Codex, Cursor, Windsurf, Gemini CLI, GitHub Copilot, Cline, Roo, Kilo, Continue, Goose, opencode, Trae, Junie, Kiro. Skills read the *installed* docs. | **None** (grepped src and docs config) | Docs site generates `llms.txt` with `vitepress-plugin-llms` (`docs/.vitepress/config.ts`) | — |
+| **Void** | **`node_modules/void/docs/`** (synced at package build) | **`void init`** creates or updates a Void section in `AGENTS.md`; asks first in existing projects and keeps user text; skipped in CI/non-interactive | **2 skills** (`void`, `migrate-vite-cloudflare-to-void`) **auto-linked** into detected agent dirs. 18 agents (src `cli/agents.ts`): Claude Code, Amp, Codex, Cursor, Windsurf, Gemini CLI, GitHub Copilot, Cline, Roo Code, Kilo Code, Continue, Goose, OpenCode, Trae, Junie, Kiro CLI, Zencoder, Qwen Code. Skills read the *installed* docs. | **None** (grepped src and docs config) | Docs site generates `llms.txt` with `vitepress-plugin-llms` (`docs/.vitepress/config.ts`) | — |
 | **Next.js** | **`node_modules/next/dist/docs/`** (16.2+); `@next/codemod agents-md` for older versions | **`next dev` manages an `AGENTS.md` block** when it detects an agent (default since 16.3; `agentRules`, `false` removes it); `create-next-app --agents-md` (default) | skills.sh: `next-dev-loop`, `next-bundle-optimizer`, `next-cache-components-*`, `next-partial-prefetching-*` (installed separately) | **Built-in `/_next/mcp` in dev** (app-aware): `get_errors`, `get_logs`, `get_page_metadata`, `get_project_metadata`, `get_routes`, `get_server_action_by_id`, `get_compilation_issues`, `compile_route`, `get_request_insights`; `experimental.mcpServer: false`. `next-devtools-mcp` bridge adds `nextjs_docs`, `browser_eval`… | `llms.txt`, `llms-full.txt`, `.md` URLs, `Accept: text/markdown` | `next upgrade --agent`; `experimental.agentUpgrade`, `agentFeedback`; overlay "Copy prompt"; dev lock file |
 | **React Router** | No | No | No | No | No | "API + Mode Availability Table … mostly for the LLMs" |
 | **TanStack** | No | No | No | No | No (GEO guide shows apps how to serve one) | TanStack Builder (AI-first, web) |
@@ -179,7 +180,7 @@
 **Behavioral differences that matter:**
 - **Two families.** "Docs-as-a-service" (hosted MCP + llms.txt: Nuxt, Astro) is version-aware only through a filter. "Docs-in-node_modules" (Next.js, Void) is pinned to the installed version. Void and Next.js lead the second family.
 - **App-aware tooling is Next.js's lead.** Its MCP endpoint reads *the running app* (errors, logs, routes, page metadata, compile issues). Void's skills only point agents at docs and commands. They can't ask the dev server what broke, so an agent must scrape the terminal or browser.
-- **Skill distribution is Void's lead.** Automatic linking into 16 agent conventions at `void init`, versus Next.js's separately installed skills.
+- **Skill distribution is Void's lead.** Automatic linking into 18 agent conventions at `void init`, versus Next.js's separately installed skills.
 
 **Void gap:** partial.
 - MCP server (Common: Next.js built-in, Nuxt and Astro hosted, SvelteKit add-on). The high-value variant is a dev-server MCP exposing errors, logs, routes, bindings and resources (Differentiator: Next.js).
@@ -211,7 +212,7 @@
 
 | Framework | Server hook | Payload / context | Client hook |
 |---|---|---|---|
-| **Void** | **None.** Internal `app.onError`: an `HTTPException` returns its own response; anything else → `console.error` + 500 page (src `runtime/routing/errors.ts`). Possible workaround: read `c.error` after `await next()` in middleware (Hono behavior; not documented by Void, unverified). | — | None (the React adapter only `reportError`s failures while restoring the previous page) |
+| **Void** | **None.** Internal `app.onError`: an `HTTPException` returns its own response; anything else writes a structured `void/log` JSON line and shows `_error` or the fallback screen (src `runtime/routing/errors.ts`). Possible workaround: read `c.error` after `await next()` in middleware (Hono behavior; not documented by Void, unverified). | `{ msg, id, origin, status, path, error }` on the server log line | Browser failures go to `reportError()` with `pageErrorId`. Still no app hook. |
 | **Next.js** | `onRequestError(error, request, context)` in `instrumentation.ts` | Covers render, route, action and proxy errors; `renderType` incl. `'dynamic-resume'`; `revalidateReason` | `instrumentation-client.ts` |
 | **React Router** | `handleError` export in `entry.server.tsx` | Error + request args | `onError` on `<HydratedRouter>` |
 | **TanStack** | Partial: custom `src/server.ts` try/catch + `handleStartError` (Sentry example); middleware try/catch | — | `defaultOnCatch` |
@@ -285,7 +286,7 @@ A Void-specific angle: per-page client chunk size would also show island payoff 
 
 | Framework | Debugger guidance | Coded diagnostics / error catalog | Environment checks |
 |---|---|---|---|
-| **Void** | No guide; undocumented `VOID_INSPECTOR_PORT` | None (plain messages). Build errors for CF-only imports on other targets name the importing file. | **`void env check [--remote]`** (schema validation, value redaction, `VOID_ENV_UNMASK=1`); `void info [--json]` (resource names/bindings) |
+| **Void** | No guide; undocumented `VOID_INSPECTOR_PORT` | None (plain messages). Build errors for CF-only imports on other targets name the importing file. | **`void env check [--remote]`** (schema validation, value redaction, `VOID_ENV_UNMASK=1`); `void info [--json]` (Durable State, WebSocket and Workflow identity: source file, name, Worker class, binding; JSON also includes each WebSocket route) |
 | **Next.js** | Debugging guide; Node inspector link from the overlay | `/docs/messages/*` | `next info` |
 | **React Router** | — | — | — |
 | **TanStack** | "Debug router issues" how-to; ESLint plugins (`eslint-plugin-router`, `eslint-plugin-start`) | — | — |
