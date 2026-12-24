@@ -2,6 +2,8 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
+**Markers:** [partial] covers only part of it; not counted
+
 **Note:** Void's head behavior was re-checked in `pages/head.ts` (server merge), `pages/head-client.ts` (client-navigation updates) and `pages/protocol.ts`.
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
@@ -14,29 +16,29 @@ A page's head tags are set on the server and always arrive in the first HTML, so
 
 ## Most important gaps
 
-1. **Layouts can't add head tags on the server.** Tags for a whole section have to be set on each page or in middleware. All seven others support this.
-2. **Component head tags reach only the browser.** Tags set with `useHead()` apply after the page loads, so some crawlers miss them. Five others put them in the HTML.
-3. **Several tag types are missing.** Examples are `base`, `noscript` and a theme color per color scheme. Six others support more.
+1. **Layouts can't add head tags on the server.** Tags for a whole section have to be set on each page or in middleware. All seven others support this. <!-- gap 09: Layouts cannot contribute server head -->
+2. **Component head tags reach only the browser.** Tags set with `useHead()` apply after the page loads, so some crawlers miss them. Five others put them in the HTML. <!-- gap 09: Crawler-visible component-level head -->
+3. **Several tag types are missing.** Examples are `base`, `noscript` and a theme color per color scheme. Six others support more. <!-- gap 09: Missing tags/attributes: `meta` `http-equiv`/`media`/`itemprop`/arbitrary attrs; `style`, `noscript`, `base`; body-position scripts -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Layouts cannot contribute server head | Next.js (layout `metadata`), React Router (`meta`/`links` per route; React elements), TanStack (`head` on every route), Nuxt (`useHead` in layouts), SvelteKit/SolidStart/Astro (head in layout components) | Table stakes (7) | Depends on layout companions/loaders (area 3; layouts have no `.server.ts` today). A layout can call `useHead()` after hydration. The merge order would become config → middleware → layouts (outer→inner) → page. Decide replace vs merge for nested objects; Next.js's shallow replace is a known footgun. |
-| Missing tags/attributes: `meta` `http-equiv`/`media`/`itemprop`/arbitrary attrs; `style`, `noscript`, `base`; body-position scripts | Nuxt (all + `tagPosition`), TanStack (`styles`, body `scripts()`), React Router/SvelteKit/SolidStart/Astro (raw elements); Next.js only via `viewport` and components | Table stakes (6) | Widen `HeadDescriptor.meta` to arbitrary attrs. The dedupe key must include `media` (theme-color). Add `style`/`noscript`/`base`; `script` needs `position`. The client diff (`head-client.ts`) only handles `meta`/`link` today. |
-| Crawler-visible component-level head | React Router (React 19 elements), Nuxt (`useHead` anywhere), SvelteKit (`<svelte:head>`), SolidStart (`@solidjs/meta`), Astro (HTML in components) | Common (5) | `useHead()` exists in all four adapters and is client-only (`docs/guide/pages-routing/head.md#use-head`). Remaining: SSR/crawler-visible component head. Svelte `<svelte:head>` already works on SSR. Island pages use the server-rendered head. |
-| Async `head()` | Next.js (`generateMetadata` + `parent`), TanStack (`head` may return a Promise), Astro (top-level await); Nuxt reactive | Common (3–4) | Small change in `protocol.ts` (await `headFn`). A loader workaround exists today. |
-| `htmlAttrs`/`bodyAttrs`/`script` not re-applied on client navigation | Nuxt (reactive), React Router and TanStack (React-rendered document; inferred) | Common (3) | Extend `applyClientHead`. Scripts need idempotence/once semantics (cf. TanStack `ScriptOnce`, Next.js `beforeInteractive` once per document). A destination with no title already clears `document.title`. |
-| Sitemap generation | Next.js (`sitemap.ts`, `generateSitemaps`), TanStack (build-time from prerender crawl), Astro (`@astrojs/sitemap`) | Common (3) | Void knows page routes, `routing.prerender`/ISR lists and `@void/md/pages`. Needs an absolute site URL config and dynamic-route enumeration. |
-| Title template per layout, function form | Next.js (`{ default, template }` per segment), Nuxt (function `titleTemplate`, `templateParams`) | Differentiator (2) | Pairs with layout head. Config, middleware and a page's `head()` already set the template, and `''` drops it (`pages/head.ts` `resolveHead`). `useHead({ titleTemplate })` in a layout wraps titles on the client. Still no SSR per-layout template, function form, or template params. |
-| Canonical/hreflang helpers and an absolute URL base | Next.js (`alternates` + `metadataBase`), Astro (`site` + sitemap `i18n`) | Differentiator (2) | `c.originalUrl()` already exists. Config-level link concatenation must allow page override (dedupe by `rel` + `hreflang`). |
-| Default charset/viewport + viewport/theme-color API | Next.js (`viewport`/`generateViewport`), Nuxt (`app.head` defaults) | Differentiator (2) | Cheap: emit defaults in the adapter shells (React/Vue/Svelte/Solid + islands templates). |
-| Typed SEO keys (OG/Twitter) | Next.js (`Metadata` type), Nuxt (`useSeoMeta`, 100+ keys) | Differentiator (2) | Could be a typed `seo: {…}` field on `HeadDescriptor` that expands to `meta`. |
-| robots.txt generation | Next.js (`robots.ts`) | Differentiator (1) | Trivial as a route today; a convention would add typed rules and per-env defaults (e.g. noindex on previews). |
-| Web manifest generation | Next.js (`manifest.ts`) | Differentiator (1) | — |
-| Icon conventions / generated icons | Next.js (`icon`, `apple-icon`, code-generated) | Differentiator (1) | `ImageResponse` can draw a favicon route. There is still no icon file convention or auto-emitted tags. |
-| File-convention OG/Twitter images with auto-wired meta | Next.js (`opengraph-image`, `twitter-image`, `generateImageMetadata`) | Differentiator (1) | Void renders the PNG from a route (`OgImageResponse`, Browser Run or a third-party renderer) and you set `og:image` in `head()`. Missing: the file convention, alt/size exports, and tags emitted for you. |
-| Safe JSON-LD helper | React Router (`'script:ld+json'`) | Differentiator (1) | At minimum, escape `</script` in `script.innerHTML` (security hardening independent of the helper). |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Layouts cannot contribute server head | Next.js (layout `metadata`); React Router (`meta`/`links` per route; React elements); TanStack Start (`head` on every route); Nuxt (`useHead` in layouts); SvelteKit (head in layout components); SolidStart (head in layout components); Astro (head in layout components) | Depends on layout companions/loaders (area 3; layouts have no `.server.ts` today). A layout can call `useHead()` after hydration. The merge order would become config → middleware → layouts (outer→inner) → page. Decide replace vs merge for nested objects; Next.js's shallow replace is a known footgun. |
+| Missing tags/attributes: `meta` `http-equiv`/`media`/`itemprop`/arbitrary attrs; `style`, `noscript`, `base`; body-position scripts | React Router (raw elements); TanStack Start (`styles`, body `scripts()`); Nuxt (all + `tagPosition`); SvelteKit (raw elements); SolidStart (raw elements); Astro (raw elements); Next.js [partial] (only via `viewport` and components) | Widen `HeadDescriptor.meta` to arbitrary attrs. The dedupe key must include `media` (theme-color). Add `style`/`noscript`/`base`; `script` needs `position`. The client diff (`head-client.ts`) only handles `meta`/`link` today. |
+| Crawler-visible component-level head | React Router (React 19 elements); Nuxt (`useHead` anywhere); SvelteKit (`<svelte:head>`); SolidStart (`@solidjs/meta`); Astro (HTML in components) | `useHead()` exists in all four adapters and is client-only (`docs/guide/pages-routing/head.md#use-head`). Remaining: SSR/crawler-visible component head. Svelte `<svelte:head>` already works on SSR. Island pages use the server-rendered head. |
+| Async `head()` | Next.js (`generateMetadata` + `parent`); TanStack Start (`head` may return a Promise); Astro (top-level await); Nuxt [partial] (reactive values, not async) | Small change in `protocol.ts` (await `headFn`). A loader workaround exists today. |
+| `htmlAttrs`/`bodyAttrs`/`script` not re-applied on client navigation | React Router (React-rendered document; inferred); TanStack Start (React-rendered document; inferred); Nuxt (reactive) | Extend `applyClientHead`. Scripts need idempotence/once semantics (cf. TanStack `ScriptOnce`, Next.js `beforeInteractive` once per document). A destination with no title already clears `document.title`. |
+| Sitemap generation | Next.js (`sitemap.ts`, `generateSitemaps`); TanStack Start (build-time from prerender crawl); Astro (`@astrojs/sitemap`) | Void knows page routes, `routing.prerender`/ISR lists and `@void/md/pages`. Needs an absolute site URL config and dynamic-route enumeration. |
+| Title template per layout, function form | Next.js (`{ default, template }` per segment); Nuxt (function `titleTemplate`, `templateParams`) | Pairs with layout head. Config, middleware and a page's `head()` already set the template, and `''` drops it (`pages/head.ts` `resolveHead`). `useHead({ titleTemplate })` in a layout wraps titles on the client. Still no SSR per-layout template, function form, or template params. |
+| Canonical/hreflang helpers and an absolute URL base | Next.js (`alternates` + `metadataBase`); Astro (`site` + sitemap `i18n`) | `c.originalUrl()` already exists. Config-level link concatenation must allow page override (dedupe by `rel` + `hreflang`). |
+| Default charset/viewport + viewport/theme-color API | Next.js (`viewport`/`generateViewport`); Nuxt (`app.head` defaults) | Cheap: emit defaults in the adapter shells (React/Vue/Svelte/Solid + islands templates). |
+| Typed SEO keys (OG/Twitter) | Next.js (`Metadata` type); Nuxt (`useSeoMeta`, 100+ keys) | Could be a typed `seo: {…}` field on `HeadDescriptor` that expands to `meta`. |
+| robots.txt generation | Next.js (`robots.ts`) | Trivial as a route today; a convention would add typed rules and per-env defaults (e.g. noindex on previews). |
+| Web manifest generation | Next.js (`manifest.ts`) | — |
+| Icon conventions / generated icons | Next.js (`icon`, `apple-icon`, code-generated) | `ImageResponse` can draw a favicon route. There is still no icon file convention or auto-emitted tags. |
+| File-convention OG/Twitter images with auto-wired meta | Next.js (`opengraph-image`, `twitter-image`, `generateImageMetadata`) | Void renders the PNG from a route (`OgImageResponse`, Browser Run or a third-party renderer) and you set `og:image` in `head()`. Missing: the file convention, alt/size exports, and tags emitted for you. |
+| Safe JSON-LD helper | React Router (`'script:ld+json'`) | At minimum, escape `</script` in `script.innerHTML` (security hardening independent of the helper). |
 
 ## Where Void is ahead
 

@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default)
+**Markers:** [exp] experimental, unstable or canary · [opt-in] needs setup by the app · [partial] covers only part of it; not counted · [CC] Next.js with Cache Components on (the create-next-app default)
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -14,28 +14,29 @@ Each page has one loader that runs only on the server. It is easy to follow, but
 
 ## Most important gaps
 
-1. **Layouts can't load their own data.** Shared data has to come from global middleware instead. All seven others support this.
-2. **No way to refresh only some data.** Any refresh runs the whole page loader again. Five others can target it by key, tag or URL.
-3. **Deferred data starts late.** It works only for top-level props, and starts only after the loader returns. Five others start it as soon as it is created.
+1. **Layouts can't load their own data.** Shared data has to come from global middleware instead. All seven others support this. <!-- gap 03: Layout / nested-segment loaders -->
+2. **No way to refresh only some data.** Any refresh runs the whole page loader again. Five others can target it by key, tag or URL. <!-- gap 03: Targeted invalidation by key, tag or URL -->
+3. **Deferred data starts late.** It works only for top-level props, and starts only after the loader returns. Five others start it as soon as it is created. <!-- gap 03: Promises anywhere in loader data, started at creation -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Layout / nested-segment loaders | Next.js (layout RSC), React Router (layout-route loaders), TanStack Start (layout loaders + `beforeLoad`), Nuxt (composables in layouts), SvelteKit (`+layout` load), SolidStart (parent `preload` + queries), Astro (layout frontmatter) | Table stakes (7) | Needs: parallel execution, coalescing into one JSON response (SvelteKit, React Router Single Fetch), a parent-data API, per-layout revalidation (otherwise every nav re-runs every layout), and a page-object shape keyed by layout. Layout components persist across navigations in all four adapters, so props must update in place. Interacts with ISR variants and `defer`. |
-| Custom-type serialization hook | Nuxt (`definePayloadPlugin`), SvelteKit (`transport`), SolidStart (`serialization.plugins`) | Common (3) | devalue is already the page wire. A reducer/reviver API would cover app classes. |
-| Client or isomorphic loaders | React Router (`clientLoader`), TanStack Start (isomorphic `loader`), Nuxt (composables), SvelteKit (universal load), SolidStart (isomorphic `query`) | Common (5) | Conflicts with Void's Inertia-style server-only model; would need a client data-source contract per adapter. |
-| Component-level data fetching (server) | Next.js (any RSC), Nuxt (any component), SolidStart (`createAsync`), Astro (any `.astro`); SvelteKit remote `query` [exp] | Common (4 stable + 1 [exp]) | React-only with RSC; the other adapters would need a query primitive like SolidStart `query()` or SvelteKit remote `query`. |
-| Promises anywhere in loader data, started at creation | Next.js, React Router, TanStack Start, SvelteKit (server load), SolidStart | Common (5) | Today: top-level `defer` keys only, started after the loader and the first chunk. Allowing an already-started promise inside `defer()` would close most of the gap without changing the protocol. |
-| Visited-page cache with back/forward reuse | Next.js (router cache), TanStack Start (loader cache), SolidStart (query cache); Nuxt once an app opts in (custom `getCachedData`, or `keepalive`) | Common (4) | Already implemented as `cacheVisitedPageData` in pages/navigation-engine.ts but not exposed in `voidReact/Vue/Svelte/Solid({ … })`. Must be invalidated by mutations (non-GET already flushes). |
-| Configurable client data cache (stale time, GC, keys) | Next.js (`cacheLife` stale, `staleTimes` [exp]), TanStack Start (`staleTime`/`gcTime`/…), Nuxt (`getCachedData`), SvelteKit (remote `query` and `prerender` results [exp]), SolidStart (fixed 5 s / 3 min) | Common (5; 4 stable) | Void's `cacheFor` covers prefetched entries only. |
-| Targeted invalidation by key, tag or URL | Next.js (`revalidateTag`/`updateTag`/`revalidatePath`), TanStack Start (`invalidate({ filter })`), Nuxt (`refreshNuxtData(keys)`), SvelteKit (`invalidate(url \| id)`), SolidStart (`revalidate(keys)`) | Common (5) | With one loader per page, the useful unit is "refresh these props" (partial reload by prop key) plus "invalidate cached pages matching X". |
-| Automatic dependency tracking | SvelteKit (params / url / search keys / parent / fetch), SolidStart (reactive), Nuxt (reactive keys and options) | Common (3) | Only matters after layout loaders and client caching exist. |
-| Per-route revalidation control | React Router (`shouldRevalidate`, `defaultShouldRevalidate`), TanStack Start (`staleTime`, `shouldReload`), Next.js (`cacheLife`), Nuxt (`getCachedData`) | Common (4) | Pairs with layout loaders. |
-| Parent-data access from child loaders | SvelteKit (`parent()`), TanStack Start (`parentMatchPromise`, `beforeLoad` context), React Router (client `useRouteLoaderData`) | Common (3) | Depends on layout loaders. Mind SvelteKit's warning that a layout guard doesn't protect page loads unless they await the parent. |
-| Prefetch-aware loaders (opt-out) | TanStack Start (route `preload: false`), Next.js (`prefetch = 'force-disabled'` [CC]) | Common (3) | `c.isPrefetch()`, `c.isClientNavigation()` and `c.isPageRequest()` are documented (`docs/reference/api/types.md#c-ispagerequest`). Calling `c.isPrefetch()` stops a later navigation from reusing that prefetch. There is still no route-level way to skip the loader on prefetch. |
-| Deferred props refreshed after mutation | React Router (loaders re-run), TanStack Start (`invalidate`), SvelteKit (loads re-run) | Common (3) | Void strips deferred from mutation responses and keeps stale values (docs/guide/pages-routing/loaders.md). |
-| Deferred stream timeout | React Router (`streamTimeout`) | Differentiator (1) | Today a hung resolver keeps the response open. |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Layout / nested-segment loaders | Next.js (layout RSC); React Router (layout-route loaders); TanStack Start (layout loaders + `beforeLoad`); Nuxt (composables in layouts); SvelteKit (`+layout` load); SolidStart (parent `preload` + queries); Astro (layout frontmatter) | Needs: parallel execution, coalescing into one JSON response (SvelteKit, React Router Single Fetch), a parent-data API, per-layout revalidation (otherwise every nav re-runs every layout), and a page-object shape keyed by layout. Layout components persist across navigations in all four adapters, so props must update in place. Interacts with ISR variants and `defer`. |
+| Custom-type serialization hook | Nuxt (`definePayloadPlugin`); SvelteKit (`transport`); SolidStart (`serialization.plugins`) | devalue is already the page wire. A reducer/reviver API would cover app classes. |
+| Client or isomorphic loaders | React Router (`clientLoader`); TanStack Start (isomorphic `loader`); Nuxt (composables); SvelteKit (universal load); SolidStart (isomorphic `query`) | Conflicts with Void's Inertia-style server-only model; would need a client data-source contract per adapter. |
+| Component-level data fetching (server) | Next.js (any RSC); Nuxt (any component); SvelteKit [exp] (remote `query`); SolidStart (`createAsync`); Astro (any `.astro`) | React-only with RSC; the other adapters would need a query primitive like SolidStart `query()` or SvelteKit remote `query`. |
+| Promises anywhere in loader data, started at creation | Next.js; React Router; TanStack Start; SvelteKit (server load); SolidStart | Today: top-level `defer` keys only, started after the loader and the first chunk. Allowing an already-started promise inside `defer()` would close most of the gap without changing the protocol. |
+| Automatic request memoization | Next.js (`fetch` memo, `React.cache()`); Nuxt (one call per `useAsyncData`/`useFetch` key); SvelteKit [exp] (remote `query`); SolidStart (`query()`); TanStack Start [partial] (`React.cache()` in experimental RSC) | `requestLocal()` keeps a value for one request, but the app has to store it there (`docs/guide/request-state.md`). Nothing removes duplicate reads on its own. |
+| Visited-page cache with back/forward reuse | Same as [Visited-page cache with back/forward reuse](05-caching.md) | Already implemented as `cacheVisitedPageData` in pages/navigation-engine.ts but not exposed in `voidReact/Vue/Svelte/Solid({ … })`. Must be invalidated by mutations (non-GET already flushes). |
+| Configurable client data cache (stale time, GC, keys) | Next.js (`cacheLife` stale, `staleTimes` [exp]); TanStack Start (`staleTime`/`gcTime`/…); Nuxt (`getCachedData`); SvelteKit [exp] (remote `query` and `prerender` results); SolidStart (fixed 5 s / 3 min) | Void's `cacheFor` covers prefetched entries only. |
+| Targeted invalidation by key, tag or URL | Next.js (`revalidateTag`/`updateTag`/`revalidatePath`); TanStack Start (`invalidate({ filter })`); Nuxt (`refreshNuxtData(keys)`); SvelteKit (`invalidate(url \| id)`); SolidStart (`revalidate(keys)`) | With one loader per page, the useful unit is "refresh these props" (partial reload by prop key) plus "invalidate cached pages matching X". |
+| Automatic dependency tracking | Nuxt (reactive keys and options); SvelteKit (params / url / search keys / parent / fetch); SolidStart (reactive) | Only matters after layout loaders and client caching exist. |
+| Per-route revalidation control | Next.js (`cacheLife`); React Router (`shouldRevalidate`, `defaultShouldRevalidate`); TanStack Start (`staleTime`, `shouldReload`); Nuxt (`getCachedData`) | Pairs with layout loaders. |
+| Parent-data access from child loaders | React Router (client `useRouteLoaderData`); TanStack Start (`parentMatchPromise`, `beforeLoad` context); SvelteKit (`parent()`) | Depends on layout loaders. Mind SvelteKit's warning that a layout guard doesn't protect page loads unless they await the parent. |
+| Prefetch-aware loaders (opt-out) | Next.js (`prefetch = 'force-disabled'` [CC]); TanStack Start (route `preload: false`) | `c.isPrefetch()`, `c.isClientNavigation()` and `c.isPageRequest()` are documented (`docs/reference/api/types.md#c-ispagerequest`). Calling `c.isPrefetch()` stops a later navigation from reusing that prefetch. There is still no route-level way to skip the loader on prefetch. |
+| Deferred props refreshed after mutation | React Router (loaders re-run); TanStack Start (`invalidate`); SvelteKit (loads re-run) | Void strips deferred from mutation responses and keeps stale values (docs/guide/pages-routing/loaders.md). |
+| Deferred stream timeout | React Router (`streamTimeout`, 4950 ms by default) | Today a hung resolver keeps the response open. |
 
 ## Where Void is ahead
 
@@ -122,7 +123,7 @@ Each page has one loader that runs only on the server. It is easy to follow, but
 
 **Behavioral differences that matter:** Void's page data is devalue, the same family Nuxt and SvelteKit use. A `Date` arrives as a `Date`, and `InferProps` says so. Promises still have to be top-level `defer()` keys. There is no reducer for an app class.
 
-**Void gap:** partial. The rich serializer is in place. Missing: a custom-type hook (Common, 3: Nuxt, SvelteKit, SolidStart) and promises anywhere in the returned data (Common, 5), which is its own row above.
+**Void gap:** partial. The rich serializer is in place. Missing: a custom-type hook (Nuxt, SvelteKit, SolidStart) and promises anywhere in the returned data, which is its own row above.
 
 ### Request deduplication
 
@@ -137,7 +138,7 @@ Each page has one loader that runs only on the server. It is easy to follow, but
 | **SolidStart** | `query()` request-scoped | Query cache by name + args | |
 | **Astro** | not documented | — | |
 
-**Void gap: none** for a request-scoped store. `requestLocal()` is the public API. There is still no automatic fetch memo like Next.js.
+**Void gap: partial.** `requestLocal()` is a public request-scoped store, but the app has to use it by hand. Missing: automatic reuse of repeated reads (Next.js, Nuxt, SolidStart; SvelteKit [exp]).
 
 ### Client data cache (stale time, GC, keys)
 

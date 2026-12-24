@@ -411,7 +411,7 @@ details.cap[open] > summary .cap-sum { color: var(--muted); }
 .legend-inline b { font-family: var(--font-mono); font-weight: 500; font-size: 0.92em; color: var(--fg); margin-right: 4px; }
 .legend-markers { flex-direction: column; gap: 4px !important; }
 .legend-markers li { display: flex; align-items: baseline; gap: 10px; }
-.legend-markers .mk { min-width: 3.2em; text-align: center; }
+.legend-markers .mk { min-width: 5.4em; text-align: center; }
 @media (max-width: 640px) { .legend-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* marker badges used in the text and tables */
@@ -421,7 +421,7 @@ details.cap[open] > summary .cap-sum { color: var(--muted); }
   color: var(--fg-2); vertical-align: 0.08em; white-space: nowrap; cursor: help;
 }
 .mk-exp { border-style: dashed; }
-.mk-unv { color: var(--muted); font-style: italic; }
+.mk-unv, .mk-part { color: var(--muted); font-style: italic; }
 
 .source-note { margin: 0 0 16px; padding: 12px 16px; border-radius: var(--radius); border: 1px dashed var(--line); color: var(--fg-2); font-size: 14px; max-width: 80ch; }
 
@@ -533,7 +533,7 @@ footer.colophon p { max-width: 90rem; margin: 0 auto; font-size: 13px; color: va
 <template id="view-gaps">
   <header class="page-head">
     <h1>Gap explorer</h1>
-    <p class="lede">All %%GAP_TOTAL%% gap rows from the %%AREA_COUNT%% area pages in one list. Prevalence is how many of the other seven frameworks have the capability: table stakes 6–7, common 3–5, differentiator 1–2. It is a count, not a priority.</p>
+    <p class="lede">All %%GAP_TOTAL%% gap rows from the %%AREA_COUNT%% area pages in one list. Prevalence is how many of the other seven frameworks have the capability: table stakes 6–7, common 3–5, differentiator 1–2. Experimental support counts, with the stable number shown next to it. Partial support doesn’t count. This is a count, not a priority.</p>
   </header>
   <div class="filters">
     <fieldset>

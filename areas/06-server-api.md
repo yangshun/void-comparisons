@@ -14,29 +14,29 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
 
 ## Most important gaps
 
-1. **Server-only code can reach the browser.** Importing a value from a `.server.ts` file into a component ships that code to visitors, with no build error. Six others block this.
-2. **Apps can't own the server entry.** Custom middleware always runs after Void's redirect, header and auth steps. Six others allow it.
-3. **No documented cookie helpers.** Hono's helpers work, but they don't come with secure defaults. All seven others document their own.
-4. **Deep code can't read the current request.** It has to be passed down by hand. Five others have a helper for this.
+1. **Server-only code can reach the browser.** Importing a value from a `.server.ts` file into a component ships that code to visitors, with no build error. Six others block this. <!-- gap 06: Build-time enforcement of server-only modules (`.server.*` files, `server-only` marker) -->
+2. **Apps can't own the server entry.** Custom middleware always runs after Void's redirect, header and auth steps. Six others allow it. <!-- gap 06: User-owned server entry / control over pipeline stages -->
+3. **No documented cookie helpers.** Hono's helpers work, but they don't come with secure defaults. All seven others document their own. <!-- gap 06: Documented cookie helpers with secure defaults (and optionally isomorphic/signed/sealed) -->
+4. **Deep code can't read the current request.** It has to be passed down by hand. Five others have a helper for this. <!-- gap 06: Public request-scoped getter for deep code (request, cookies, response headers) -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Build-time enforcement of server-only modules (`.server.*` files, `server-only` marker) | Next.js (`server-only` pkg), React Router (`.server` files/dirs), TanStack Start (import protection), Nuxt (`nuxt/server`/`#server`), SvelteKit (`server` segment/dirs), SolidStart (`server-only`) | Table stakes (6) | Highest-risk gap: `.server.ts` is Void's loader/DB home *and* exports `Props`. Add a client-environment resolve check with an import trace; allow `import type`. Also turn silent `void/db`/`kv`/`ai`/`queues`/`storage`/`isr` stubs into errors. Must cover `.vue`/`.svelte` script blocks (all 4 adapters). |
-| User-owned server entry / control over pipeline stages | Astro (`src/fetch.ts` stages, Hono), TanStack Start (`src/server.ts`), React Router (custom server, `entry.server`), SvelteKit (`handle` first + adapter-node handler), SolidStart (H3 entry), Next.js (custom server) | Table stakes (6) | Today user middleware runs after redirects/rewrites/headers/auth. Expose stages as Hono middleware a user entry can compose. Keep the managed-dispatch path (platform applies rules first) consistent. |
-| Documented cookie helpers with secure defaults (and optionally isomorphic/signed/sealed) | All 7 (Next.js `cookies()`, React Router `createCookie` signed+rotation, TanStack Start/SolidStart/Nuxt get/setCookie, SvelteKit `event.cookies` secure defaults, Astro `cookies`) | Table stakes (7) | Cheapest gap: `hono/cookie` already works. Document it, or wrap it with secure defaults (`httpOnly`, `secure` outside dev, `sameSite: 'lax'`, `path: '/'`). Cookies interact with ISR (any `Set-Cookie` makes a response private) and with typed `fetch` cookie forwarding. |
-| Public request-scoped getter for deep code (request, cookies, response headers) | Next.js (`cookies()`/`headers()`), TanStack Start (`getRequest()`…), SvelteKit/SolidStart (`getRequestEvent()`), Nuxt (`useRequestEvent()`; native ALS opt-in) | Common (5) | The ALS `requestContext` already exists on all targets. Response-header setters must land before the page response is built. |
-| Client-side middleware / navigation guards | React Router (`clientMiddleware`), TanStack Start (`beforeLoad`, function mw `.client`), Nuxt (route middleware) | Common (3) | Less critical in Void because every navigation hits server middleware. Would need a hook in the shared navigation engine (adapter-agnostic) plus prefetch-cache semantics. |
-| Documented catch-all method handler | SvelteKit (`fallback`), Astro (`ALL`), Nuxt (unsuffixed file), React Router (one `action` for all mutations) | Common (4) | Already implemented (src: a file with no method exports routes all methods to `default`). Document it, type it, and error at build time when `default` is missing. |
-| Proxy-aware client-IP helper | Nuxt (`getRequestIP({ xForwardedFor })`), SvelteKit (`getClientAddress` + `XFF_DEPTH`), Astro (`clientAddress`) | Common (3) | Must differ per target: `cf-connecting-ip` on Cloudflare, socket address or XFF on Node. |
-| 405 + `Allow` for unexported methods; auto-`OPTIONS` | Next.js (405 + auto OPTIONS/`Allow`), Nuxt (405) | Differentiator (2) | Hono 404s on method mismatch. Needs a per-pattern method table (already known at compile time). Keep `hono/cors` preflight working. |
-| Directory-scoped middleware for pages | React Router (route `middleware` nesting), TanStack Start (pathless-layout middleware) | Differentiator (2) | `routes/` already has `_middleware` per directory. A `_middleware` file under `pages/` never protects a page (`docs/guide/server-routing.md`). |
-| Context types inferred from the middleware chain | TanStack Start (chain inference), React Router (typed `createContext` keys) | Differentiator (2) | `defineHandler(mw…, handler)` could thread Hono `Env` generics from typed middleware into the handler. Global middleware would still need augmentation. |
-| External proxy rewrites | Next.js (`rewrites()` external), Nuxt (`proxy` rule, `proxyRequest`) | Differentiator (2) | Could allow external destinations in `routing.rewrites` (managed dispatch impact) or document `hono/proxy`. |
-| Header validation slot | Nuxt (`defineValidatedHandler({ validate: { headers } })`) | Differentiator (1) | Small extension of `withValidator` slots; typed-`fetch` impact. |
-| Explicit `HEAD` override | Next.js, Nuxt (`.head` files), SvelteKit, SolidStart, Astro | Common (5) | Currently a build error because Hono can't register HEAD. Would need a GET-handler wrapper that checks for a HEAD export. |
-| Server-function middleware | TanStack Start (function middleware) | Differentiator (1) | Only relevant if Void adds RPC/server functions. |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Build-time enforcement of server-only modules (`.server.*` files, `server-only` marker) | Next.js (`server-only` pkg); React Router (`.server` files/dirs); TanStack Start (import protection); Nuxt (`nuxt/server`/`#server`); SvelteKit (`server` segment/dirs); SolidStart (`server-only`) | Highest-risk gap: `.server.ts` is Void's loader/DB home *and* exports `Props`. Add a client-environment resolve check with an import trace; allow `import type`. Also turn silent `void/db`/`kv`/`ai`/`queues`/`storage`/`isr` stubs into errors. Must cover `.vue`/`.svelte` script blocks (all 4 adapters). |
+| User-owned server entry / control over pipeline stages | Next.js (custom server); React Router (custom server, `entry.server`); TanStack Start (`src/server.ts`); SvelteKit (`handle` first + adapter-node handler); SolidStart (H3 entry); Astro (`src/fetch.ts` stages, Hono) | Today user middleware runs after redirects/rewrites/headers/auth. Expose stages as Hono middleware a user entry can compose. Keep the managed-dispatch path (platform applies rules first) consistent. |
+| Documented cookie helpers with secure defaults (and optionally isomorphic/signed/sealed) | Next.js (`cookies()`); React Router (`createCookie`, signed with rotation); TanStack Start (`getCookie`/`setCookie`); Nuxt (`getCookie`/`setCookie`); SvelteKit (`event.cookies`, secure defaults); SolidStart (`getCookie`/`setCookie`); Astro (`cookies`) | Cheapest gap: `hono/cookie` already works. Document it, or wrap it with secure defaults (`httpOnly`, `secure` outside dev, `sameSite: 'lax'`, `path: '/'`). Cookies interact with ISR (any `Set-Cookie` makes a response private) and with typed `fetch` cookie forwarding. |
+| Public request-scoped getter for deep code (request, cookies, response headers) | Next.js (`cookies()`/`headers()`); TanStack Start (`getRequest()`…); Nuxt (`useRequestEvent()`; native ALS opt-in); SvelteKit (`getRequestEvent()`); SolidStart (`getRequestEvent()`) | The ALS `requestContext` already exists on all targets. Response-header setters must land before the page response is built. |
+| Client-side middleware / navigation guards | Same as [Client route guards/middleware](01-routing.md) | Less critical in Void because every navigation hits server middleware. Would need a hook in the shared navigation engine (adapter-agnostic) plus prefetch-cache semantics. |
+| Documented catch-all method handler | React Router (one `action` for all mutations); Nuxt (unsuffixed file); SvelteKit (`fallback`); Astro (`ALL`) | Already implemented (src: a file with no method exports routes all methods to `default`). Document it, type it, and error at build time when `default` is missing. |
+| Proxy-aware client-IP helper | Nuxt (`getRequestIP({ xForwardedFor })`); SvelteKit (`getClientAddress` + `XFF_DEPTH`); Astro (`clientAddress`) | Must differ per target: `cf-connecting-ip` on Cloudflare, socket address or XFF on Node. |
+| 405 + `Allow` for unexported methods; auto-`OPTIONS` | Next.js (405 + auto OPTIONS/`Allow`); Nuxt (405) | Hono 404s on method mismatch. Needs a per-pattern method table (already known at compile time). Keep `hono/cors` preflight working. |
+| Directory-scoped middleware for pages | React Router (route `middleware` nesting); TanStack Start (pathless-layout middleware) | `routes/` already has `_middleware` per directory. A `_middleware` file under `pages/` never protects a page (`docs/guide/server-routing.md`). |
+| Context types inferred from the middleware chain | Same as [Per-chain inferred middleware context](08-type-safety.md) | `defineHandler(mw…, handler)` could thread Hono `Env` generics from typed middleware into the handler. Global middleware would still need augmentation. |
+| External proxy rewrites | Same as [External proxy rewrites](13-build-deploy.md) | Could allow external destinations in `routing.rewrites` (managed dispatch impact) or document `hono/proxy`. |
+| Header validation slot | Nuxt (`defineValidatedHandler({ validate: { headers } })`) | Small extension of `withValidator` slots; typed-`fetch` impact. |
+| Explicit `HEAD` override | Next.js; Nuxt (`.head` files); SvelteKit; SolidStart; Astro | Currently a build error because Hono can't register HEAD. Would need a GET-handler wrapper that checks for a HEAD export. |
+| Server-function middleware | TanStack Start (function middleware) | Only relevant if Void adds RPC/server functions. |
 
 ## Where Void is ahead
 
@@ -124,7 +124,7 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
 | **React Router** | Root route's `middleware` | Route `middleware` export | **✓ nested chain root→leaf** | **✓ `clientMiddleware`** (wraps client navigations and fetchers; `next()` returns dataStrategy results) | ✗ |
 | **TanStack Start** | `src/start.ts` `createStart({ requestMiddleware, functionMiddleware })` | Route `server.middleware`; per-method `createHandlers` middleware | **✓** pathless layout routes add middleware to groups; break-out routes escape it | **✓** function middleware `.client()` half | **✓** `createMiddleware({ type: 'function' })` with `.validator/.client/.server` and `sendContext` |
 | **Nuxt** | `server/middleware/*.ts`, run before every server route and page render | ✗ by file. Use a `serverHandlers` entry `{ route, middleware: true }` or route rules (`headers`, `cors`, `redirect`, `proxy`). | ✗ | **✓** route middleware (`app/middleware`, `.global`, inline `definePageMeta`) runs on SSR and client navigations | ✗ |
-| **SvelteKit** | `handle` in `hooks.server`; `sequence()`; `handleFetch` | ✗ (layout server `load` for pages) | ✗ | ✗ (`beforeNavigate` is a hook, not a chain) | ✗ (remote fns run through `handle`) |
+| **SvelteKit** | `handle` in `hooks.server`; `sequence()`; `handleFetch` | ✗ (layout server `load` for pages) | ✗ | ✗ as middleware (`beforeNavigate` is a hook, not a chain); a universal `load` can redirect in the browser | ✗ (remote fns run through `handle`) |
 | **SolidStart** | `solidStart({ middleware })` → `createMiddleware([h3 middleware])`. The `onRequest/onBeforeResponse` form is deprecated. | ✗ | ✗ | ✗ | ✗ (only `serverFunctions.onError`) |
 | **Astro** | `src/middleware.ts` `onRequest`; `sequence()`; integrations `addMiddleware({ order: 'pre'\|'post' })`; adapter `middlewareMode: 'edge'` | ✗ (Hono route-scoped middleware possible inside `src/fetch.ts`) | ✗ | ✗ | ✗ |
 
@@ -150,7 +150,7 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
 
 **Void gap:** partial. Missing:
 - directory-scoped middleware for pages: Differentiator (React Router, TanStack Start). `routes/` already has `_middleware`;
-- client-side middleware: Common (React Router, TanStack Start, Nuxt);
+- client-side middleware or guards: Common (React Router, TanStack Start, Nuxt, SvelteKit);
 - per-chain inferred context: Differentiator (TanStack Start, React Router);
 - server-function middleware: TanStack Start only, and moot until Void has RPC.
 
@@ -169,7 +169,7 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
 
 **Behavioral differences that matter:** Void already runs every request inside ALS stores, and its own resource modules depend on them, but a user-level helper such as `getOrgId()` still has to accept `c`. Next.js, TanStack Start, SvelteKit and SolidStart let a deep helper read cookies or set response headers without plumbing.
 
-**Void gap:** partial. Common (5: Next.js, TanStack Start, Nuxt, SvelteKit, SolidStart). Design note: the store exists (`requestContext`, ALS on all targets). Exposing `getContext()`/`getRequest()` plus cookie and response-header setters is mostly API surface. Response mutation must respect when the page response is built, since pages read `c.res.headers` at render time.
+**Void gap:** partial. Next.js, TanStack Start, Nuxt, SvelteKit and SolidStart have one. Design note: the store exists (`requestContext`, ALS on all targets). Exposing `getContext()`/`getRequest()` plus cookie and response-header setters is mostly API surface. Response mutation must respect when the page response is built, since pages read `c.res.headers` at render time.
 
 ### Streaming responses & SSE
 
@@ -221,7 +221,7 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
 - Void's silent `{}` stubs for `void/db`, `void/kv` and friends turn a mistaken client import into a runtime `undefined` access rather than a build error. This is inconsistent with `void/live`, `void/durable`, `void/workflows` and `void/flags`.
 - Void's env guard is finer-grained than most, working per key rather than per module. Only SvelteKit's schema matches it on validation. Nuxt 5 checks `runtimeConfig` schemas at startup [N5], but not refinements.
 
-**Void gap:** partial; Table stakes (6). Design: deny `*.server.*` (and optionally `server/` dirs) in the client Vite environment with an import trace; allow `import type`; add a `void/server-only` marker; make the silent resource stubs build errors. Applies to all four adapters, including `.vue`/`.svelte` script blocks.
+**Void gap:** partial. Every other framework except Astro has this. Design: deny `*.server.*` (and optionally `server/` dirs) in the client Vite environment with an import trace; allow `import type`; add a `void/server-only` marker; make the silent resource stubs build errors. Applies to all four adapters, including `.vue`/`.svelte` script blocks.
 
 ### Custom server entry / request pipeline control
 
@@ -243,7 +243,7 @@ Void's server layer is Hono, so Hono middleware works in routes, pages and actio
   - there's no single place to start a trace span around the whole request;
   - Void's built-in auth middleware always runs before yours.
 
-**Void gap:** partial, Table stakes (6 offer a user-owned entry or first-stage hook; Nuxt has hooks only). Design: an optional `src/server.ts` that receives the generated app or its stages, much like Astro's `src/fetch.ts` but Hono-native. Void is well placed because it already composes stages as Hono middleware.
+**Void gap:** partial. Every other framework except Nuxt, which has hooks only, offers a user-owned entry or a first-stage hook. Design: an optional `src/server.ts` that receives the generated app or its stages, much like Astro's `src/fetch.ts` but Hono-native. Void is well placed because it already composes stages as Hono middleware.
 
 ### CORS, proxy and built-in security helpers
 

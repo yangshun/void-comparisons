@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default)
+**Markers:** [exp] experimental, unstable or canary · [partial] covers only part of it; not counted · [CC] Next.js with Cache Components on (the create-next-app default)
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -16,24 +16,24 @@ Errors and 404s render inside the app, with its layouts and real status codes.
 
 ## Most important gaps
 
-1. **No hook for reporting errors.** Failures are logged, but there is no single place to send them to a service such as Sentry. Four others have one.
-2. **No redirect helper that can be thrown.** Nested code has to pass the redirect back up to the loader or use a Hono workaround. Five others have one.
-3. **No route-level loading screen.** Each app builds its own from the pending state. Next.js and TanStack Start have one.
+1. **No hook for reporting errors.** Failures are logged, but there is no single place to send them to a service such as Sentry. Four others have one. <!-- gap 07: Server error reporting hook --><!-- gap 07: Client error reporting hook -->
+2. **No redirect helper that can be thrown.** Nested code has to pass the redirect back up to the loader or use a Hono workaround. Five others have one. <!-- gap 07: Throwable `redirect()` from loaders and deep code -->
+3. **No route-level loading screen.** Each app builds its own from the pending state. Next.js and TanStack Start have one. <!-- gap 07: Route-level pending component -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Throwable `redirect()` from loaders and deep code | Next.js, React Router, TanStack Start, SvelteKit, SolidStart | Common (5) | `HTTPException` and `c.notFound()` already render app UI. Redirects are still `return c.redirect()`. The Hono `HTTPException({ res })` pattern is documented (`docs/integrations/hono.md#redirects`), and `requireAuth({ throwRedirect })` exists. Still no dedicated helper. Must keep action-key query handling (`redirectLocation`) and `routeUrl()` typing. Client navigation already follows fetch redirects. |
-| Server error reporting hook | Next.js (`onRequestError`), React Router (`handleError`), Nuxt (Nitro `error` hook), SvelteKit (`handleError`) | Common (4) | Server failures already write a structured `void/log` JSON line with `id`. Still no app hook. Single hook with phase info, plus deferred and pre-shell render errors. Optionally reshape the client-visible error (SvelteKit-style). |
-| Client error reporting hook | React Router (`HydratedRouter onError`), TanStack Start (`defaultOnCatch`), Nuxt (`vue:error`/`app:error`), SvelteKit (client `handleError`) | Common (4) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Shared navigation engine (fetch/commit failures) plus per-adapter render error capture. |
-| Reset an error boundary without re-fetching | Next.js (`reset`), TanStack Start (`reset`), Nuxt (`clearBoundaryError`), SolidStart (`ErrorBoundary` reset) | Common (4) | Retry already exists: `useRouter().refresh()` re-runs the loader. There is no reset that only clears the boundary. |
-| Route-level pending component | Next.js (`loading.js`), TanStack Start (`pendingComponent`) | Differentiator (2) | React can use transitions and Suspense. Vue, Svelte and Solid need an engine-driven swap. Interacts with the prefetch cache (instant if prefetched). |
-| Pending delay / min duration | TanStack Start (`pendingMs` 1000/`pendingMinMs` 500), Nuxt (indicator `throttle` 200) | Differentiator (2) | Engine-level timers exposed on `useNavigation()` (e.g. `showPending`). |
-| Error-transform hook (reshape or change status of client-visible errors) | SvelteKit (`handleError` return/status), SolidStart (`serverFunctions.onError`) | Differentiator (2) | Could be the same hook as server reporting. |
-| Built-in progress indicator | Nuxt (`<NuxtLoadingIndicator>`, `useLoadingIndicator`) | Differentiator (1) | Small component per adapter on top of `useNavigation()`. |
-| Auth-specific interrupts (`forbidden()` / `unauthorized()` + UI) | Next.js (**exp.**) | Differentiator (1) | `requireAuth()` already throws 401; would map to an error page variant. |
-| A custom `public/500.html` is HTML for every failing request, including `/api/*` and non-GET | (n/a: hygiene) | — | Component errors are documented (`docs/guide/pages-routing/errors.md`). `serveCustomPage` in `runtime/routing/errors.ts` skips the HTML-vs-text check that the built-in page uses. |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Throwable `redirect()` from loaders and deep code | Next.js; React Router; TanStack Start; SvelteKit; SolidStart | `HTTPException` and `c.notFound()` already render app UI. Redirects are still `return c.redirect()`. The Hono `HTTPException({ res })` pattern is documented (`docs/integrations/hono.md#redirects`), and `requireAuth({ throwRedirect })` exists. Still no dedicated helper. Must keep action-key query handling (`redirectLocation`) and `routeUrl()` typing. Client navigation already follows fetch redirects. |
+| Server error reporting hook | Next.js (`onRequestError`); React Router (`handleError`); Nuxt (Nitro `error` hook); SvelteKit (`handleError`); TanStack Start [partial] (`handleStartError`, no dedicated hook); SolidStart [partial] (`serverFunctions.onError`, server functions only); Astro [partial] (logger destinations) | Server failures already write a structured `void/log` JSON line with `id`. Still no app hook. Single hook with phase info, plus deferred and pre-shell render errors. Optionally reshape the client-visible error (SvelteKit-style). |
+| Client error reporting hook | React Router (`HydratedRouter onError`); TanStack Start (`defaultOnCatch`); Nuxt (`vue:error`/`app:error`); SvelteKit (client `handleError`) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Shared navigation engine (fetch/commit failures) plus per-adapter render error capture. |
+| Reset an error boundary without re-fetching | Next.js (`reset`); TanStack Start (`reset`); Nuxt (`clearBoundaryError`); SolidStart (`ErrorBoundary` reset) | Retry already exists: `useRouter().refresh()` re-runs the loader. There is no reset that only clears the boundary. |
+| Route-level pending component | Next.js (`loading.js`); TanStack Start (`pendingComponent`) | React can use transitions and Suspense. Vue, Svelte and Solid need an engine-driven swap. Interacts with the prefetch cache (instant if prefetched). |
+| Pending delay / min duration | TanStack Start (`pendingMs` 1000/`pendingMinMs` 500); Nuxt (indicator `throttle` 200) | Engine-level timers exposed on `useNavigation()` (e.g. `showPending`). |
+| Error-transform hook (reshape or change status of client-visible errors) | SvelteKit (`handleError` return/status); SolidStart (`serverFunctions.onError`) | Could be the same hook as server reporting. |
+| Built-in progress indicator | Nuxt (`<NuxtLoadingIndicator>`, `useLoadingIndicator`) | Small component per adapter on top of `useNavigation()`. |
+| Auth-specific interrupts (`forbidden()` / `unauthorized()` + UI) | Next.js [exp] | `requireAuth()` already throws 401; would map to an error page variant. |
+| A custom `public/500.html` is HTML for every failing request, including `/api/*` and non-GET | — | Component errors are documented (`docs/guide/pages-routing/errors.md`). `serveCustomPage` in `runtime/routing/errors.ts` skips the HTML-vs-text check that the built-in page uses. |
 
 ## Where Void is ahead
 
@@ -113,7 +113,7 @@ Errors and 404s render inside the app, with its layouts and real status codes.
 - Client navigation commits the error page object. The running app and the layouts outside the boundary stay.
 - The error prop is `{ error: { status, message, id, origin, stack? } }`. `id` is digest-like. There is still no custom data and no reset function on the component.
 
-**Void gap:** partial. The component convention, in-place client navigations, per-directory boundaries, and the `id`/`origin` payload are in place. Missing: a reset that does not re-fetch (Common 4: Next.js, TanStack Start, Nuxt, SolidStart) and custom data on the error prop.
+**Void gap:** partial. The component convention, in-place client navigations, per-directory boundaries, and the `id`/`origin` payload are in place. Missing: a reset that does not re-fetch (Next.js, TanStack Start, Nuxt, SolidStart) and custom data on the error prop.
 
 ### Error page conventions and the data they receive
 
@@ -172,7 +172,7 @@ Errors and 404s render inside the app, with its layouts and real status codes.
 - Next.js, React Router, TanStack Start, SvelteKit and SolidStart let that helper `throw redirect(...)`.
 - Next.js is alone in allowing redirect and not-found from (client) component render, and alone in having auth-specific interrupts (experimental).
 
-**Void gap:** partial. Missing: a throwable redirect (Common, 5: Next.js, React Router, TanStack Start, SvelteKit, SolidStart). `forbidden`/`unauthorized` UI is a Differentiator (1, experimental). The not-found and error-page-object pieces of the old design note have shipped.
+**Void gap:** partial. Missing: a throwable redirect (Next.js, React Router, TanStack Start, SvelteKit, SolidStart). `forbidden`/`unauthorized` UI exists only in Next.js [exp]. The not-found and error-page-object pieces of the old design note have shipped.
 
 ### Status codes and headers from pages
 
@@ -219,4 +219,4 @@ Errors and 404s render inside the app, with its layouts and real status codes.
 | **SolidStart** | `serverFunctions.onError` (server functions only) | none | — |
 | **Astro** | Logger API destinations (`write`/`flush` per request/`close`); `@sentry/astro` | none | — |
 
-**Void gap:** missing. Server hook: Common (4: Next.js, React Router, Nuxt, SvelteKit; TanStack Start, SolidStart and Astro are partial). Client hook: Common (4: React Router, TanStack Start, Nuxt, SvelteKit). The error UI no longer depends on this hook. A server `onError(error, { c, phase })` would still be called from `app.onError` (which must then be installed for API-only and SSR apps too), from deferred rejection and from pre-shell render failures. A client counterpart would plug into the navigation engine and `PageErrorBoundary`.
+**Void gap:** missing. Next.js, React Router, Nuxt and SvelteKit have a server hook; TanStack Start, SolidStart and Astro cover part of it. React Router, TanStack Start, Nuxt and SvelteKit have a client hook. The error UI no longer depends on this hook. A server `onError(error, { c, phase })` would still be called from `app.onError` (which must then be installed for API-only and SSR apps too), from deferred rejection and from pre-shell render failures. A client counterpart would plug into the navigation engine and `PageErrorBoundary`.

@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default) · (src) found in Void's source but not in its docs · (unverified) not confirmed in docs or source
+**Markers:** [exp] experimental, unstable or canary · [partial] covers only part of it; not counted · [CC] Next.js with Cache Components on (the create-next-app default) · (src) found in Void's source but not in its docs · (unverified) not confirmed in docs or source
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -14,33 +14,33 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 
 ## Most important gaps
 
-1. **No in-browser devtools.** There is no panel for inspecting routes, page data or the cache. Five others have one.
-2. **No hooks for error reporting or tracing.** Tools such as Sentry and OpenTelemetry have nothing to plug into. Four others have a server error hook, and three support tracing.
-3. **No MCP server.** Coding agents get docs and skills, but can't ask the running app about its errors or routes. Four others have an MCP server.
+1. **No in-browser devtools.** There is no panel for inspecting routes, page data or the cache. Five others have one. <!-- gap 14: In-browser devtools (route, page-data, cache inspection) -->
+2. **No hooks for error reporting or tracing.** Tools such as Sentry and OpenTelemetry have nothing to plug into. Four others have a server error hook, and three support tracing. <!-- gap 14: Server error-reporting hook --><!-- gap 14: Instrumentation / OpenTelemetry -->
+3. **No MCP server.** Coding agents get docs and skills, but can't ask the running app about its errors or routes. Four others have an MCP server. <!-- gap 14: MCP server -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| In-browser devtools (route, page-data, cache inspection) | Next.js DevTools + Navigation Inspector [CC]; TanStack Router devtools; Nuxt DevTools; SolidStart dev overlay (server-fn inspector); Astro Dev Toolbar (extensible) | Common (5) | Must be UI-library-agnostic (4 adapters) → Astro-style web-component toolbar. Data already exists: page object, `X-Void-Routing`, `x-isr-cache`, bindings, dev email inbox, cron/queue triggers. |
-| Server error-reporting hook | Next.js `onRequestError`; React Router `handleError`; Nuxt Nitro `error` hook; SvelteKit `handleError` (+ TanStack, SolidStart partial) | Common (4) | Server failures already write a structured `void/log` JSON line. Still no app hook. Hook into `app.onError` and the deferred-stream/action error paths; needs `waitUntil` on Workers; must also see masked production errors. |
-| Client error-reporting hook | React Router `HydratedRouter onError`; TanStack `defaultOnCatch`; Nuxt `vue:error`/`app:error`; SvelteKit client `handleError` | Common (4) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
-| Instrumentation / OpenTelemetry | Next.js (`register()` + built-in spans), SvelteKit (`tracing.server` + `instrumentation.server.js`), React Router (stable `instrumentations` wrap API); TanStack [exp] recipe | Common (3) | Startup hook must run before app code in workerd and in Node. Span points: rules, middleware, handler/loader, action, render, ISR. Consider React Router's read-only wrap model (can't break requests). |
-| MCP server | Next.js built-in `/_next/mcp` (app-aware); Nuxt and Astro hosted docs MCP; SvelteKit `sv add mcp` | Common (4) | The highest value is a dev-server MCP (errors, logs, routes, bindings, resources, deploy status), which builds on the skills Void already ships. App-aware MCP alone is a Differentiator. |
-| Auto data refresh on server-code edits | React Router Hot Data Revalidation; Next.js Server Component refresh | Differentiator (2) | A dev-only HMR event from the worker environment → client `router.refresh()`; respects `preserveState`. |
-| Client runtime error overlay / documented overlay | Next.js (server+client+build, source-mapped); SolidStart `devOverlay`; Astro overlay | Common (3) | Void's server overlay exists (undocumented, VS Code links only) and injects into a custom `public/500.html`. The default 500 uses the fallback screen. Extend it to client errors and make the editor configurable. |
-| Web vitals helper | Next.js `useReportWebVitals` (with soft-nav fields) | Differentiator (1) | Navigation IDs are already in the client engine. |
-| Bundle analyzer | Next.js `next analyze`; Nuxt `nuxt analyze` | Differentiator (2) | Add Worker-size reporting against Workers limits. |
-| Build timings / profiling | Next.js `--profile`/`--debug`; React Router `--profile`; Astro `--timings` | Common (3) | Prerender and deploy-time prerender timings are a natural first target. |
-| Configurable logger (levels, sinks, debug) | Astro Logger API | Differentiator (1) | `void/log` contract (`{ msg, …fields }`) must stay stable for `void project logs` filtering. |
-| Dev log forwarding (browser↔terminal) / request logging | Next.js `logging.browserToTerminal`, `incomingRequests`, `fetches`; Nuxt `features.devLogs` | Differentiator (2) | Useful for agents reading only the terminal. |
-| Add-on / integration installer | `astro add`, `sv add`, `nuxt module add` | Common (3) | Could cover auth, DB dialect switch, adapters, Tailwind. |
-| Upgrade codemods | `next upgrade` + `@next/codemod`; `nuxt upgrade`; `sv migrate` | Common (3) | `void migrate` covers config only. |
-| Template / example flag on create | Next.js `--example`, React Router `--template`, Astro `--template`, SolidStart templates, TanStack `gitpick` | Common (5) | Void has 4 starters × 4 frameworks. |
-| Typecheck wrapper | `nuxt typecheck`, `svelte-check`, `astro check` | Common (3) | New Vite+ starters ship `vp check`. Still no `void check` CLI, and existing plain-Vite apps get no starter scripts. Per-adapter checker differs (tsc / vue-tsc / svelte-check). |
-| Agent-aware dev server (background mode, lock file, JSON logs, health) | Astro (full), Next.js (lock file) | Differentiator (2) | `/__void/ping` exists internally. |
-| Coded diagnostics + debugging guide | Next.js messages, Nuxt error codes, SvelteKit catalog, Astro error reference; debugging guides (Next.js, Nuxt, SvelteKit) | Common (4) | Document `VOID_INSPECTOR_PORT`. |
-| Page/layout generator | Nuxt `nuxt add` (unverified) | Differentiator (0–1) | Trivial given `gen ssr` exists. |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| In-browser devtools (route, page-data, cache inspection) | Next.js (DevTools + Navigation Inspector [CC]); TanStack Start (Router devtools); Nuxt (DevTools); SolidStart (dev overlay with a server-function inspector); Astro (Dev Toolbar, extensible); SvelteKit [partial] (inspector) | Must be UI-library-agnostic (4 adapters) → Astro-style web-component toolbar. Data already exists: page object, `X-Void-Routing`, `x-isr-cache`, bindings, dev email inbox, cron/queue triggers. |
+| Server error-reporting hook | Same as [Server error reporting hook](07-loading-error.md) | Server failures already write a structured `void/log` JSON line. Still no app hook. Hook into `app.onError` and the deferred-stream/action error paths; needs `waitUntil` on Workers; must also see masked production errors. |
+| Client error-reporting hook | Same as [Client error reporting hook](07-loading-error.md) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
+| Instrumentation / OpenTelemetry | Next.js (`register()` + built-in spans); React Router (stable `instrumentations` wrap API); SvelteKit (`tracing.server` + `instrumentation.server.js`); TanStack Start [partial] (manual, experimental OpenTelemetry recipe) | Startup hook must run before app code in workerd and in Node. Span points: rules, middleware, handler/loader, action, render, ISR. Consider React Router's read-only wrap model (can't break requests). |
+| MCP server | Next.js (built-in, app-aware `/_next/mcp`); Nuxt (hosted docs MCP); SvelteKit (`sv add mcp`); Astro (hosted docs MCP) | The highest value is a dev-server MCP (errors, logs, routes, bindings, resources, deploy status), which builds on the skills Void already ships. App-aware MCP alone is a Differentiator. |
+| Auto data refresh on server-code edits | Next.js (Server Component refresh); React Router (Hot Data Revalidation) | A dev-only HMR event from the worker environment → client `router.refresh()`; respects `preserveState`. |
+| Client runtime error overlay / documented overlay | Next.js (server+client+build, source-mapped); SolidStart (`devOverlay`); Astro (overlay) | Void's server overlay exists (undocumented, VS Code links only) and injects into a custom `public/500.html`. The default 500 uses the fallback screen. Extend it to client errors and make the editor configurable. |
+| Web vitals helper | Next.js (`useReportWebVitals`, with soft-navigation fields) | Navigation IDs are already in the client engine. |
+| Bundle analyzer | Next.js (`next analyze`); Nuxt (`nuxt analyze`) | Add Worker-size reporting against Workers limits. |
+| Build timings / profiling | Next.js (`--profile`/`--debug`); React Router (`--profile`); Astro (`--timings`) | Prerender and deploy-time prerender timings are a natural first target. |
+| Configurable logger (levels, sinks, debug) | Astro (Logger API) | `void/log` contract (`{ msg, …fields }`) must stay stable for `void project logs` filtering. |
+| Dev log forwarding (browser↔terminal) / request logging | Next.js (`logging.browserToTerminal`, `incomingRequests`, `fetches`); Nuxt (`features.devLogs`) | Useful for agents reading only the terminal. |
+| Add-on / integration installer | Nuxt (`nuxt module add`); SvelteKit (`sv add`); Astro (`astro add`) | Could cover auth, DB dialect switch, adapters, Tailwind. |
+| Upgrade codemods | Next.js (`next upgrade` + `@next/codemod`); Nuxt (`nuxt upgrade`); SvelteKit (`sv migrate`) | `void migrate` covers config only. |
+| Template / example flag on create | Next.js (`--example`); React Router (`--template`); TanStack Start (`gitpick`); SolidStart (templates); Astro (`--template`) | Void has 4 starters × 4 frameworks. |
+| Typecheck wrapper | Nuxt (`nuxt typecheck`); SvelteKit (`svelte-check`); Astro (`astro check`) | New Vite+ starters ship `vp check`. Still no `void check` CLI, and existing plain-Vite apps get no starter scripts. Per-adapter checker differs (tsc / vue-tsc / svelte-check). |
+| Agent-aware dev server (background mode, lock file, JSON logs, health) | Next.js (lock file); Astro (full) | `/__void/ping` exists internally. |
+| Coded diagnostics + debugging guide | Next.js (messages, debugging guide); Nuxt (error codes, debugging guide); SvelteKit (error catalog, debugging guide); Astro (error reference) | Document `VOID_INSPECTOR_PORT`. |
+| Page/layout generator | Nuxt (`nuxt add-template`) | Trivial given `gen ssr` exists. |
 
 ## Where Void is ahead
 
@@ -117,7 +117,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 - Void's debug surface is **headers you read in the Network tab**. Useful for edge rules and ISR, but nothing shows *page-level* state: which loader ran, its props, deferred keys, the shared props, island hydration status, or the prefetch cache.
 - The extensible toolbar (Astro) and the module devtools (Nuxt) let integrations add panels. Void's adapters and resources (D1/KV/R2/queues/cron/email) are natural panel candidates: Void already ships a dev email inbox and dev trigger endpoints.
 
-**Void gap:** missing. Common (5: Next.js, TanStack, Nuxt, SolidStart, Astro; SvelteKit has a partial inspector). Design notes:
+**Void gap:** missing. Next.js, TanStack, Nuxt, SolidStart and Astro have one; SvelteKit has a partial inspector. Design notes:
 - Must work across 4 UI libraries, so a framework-agnostic overlay (Astro-style web components) fits better than per-library devtools.
 - Candidate data: the page object (`component`, `props`, `shared`, `deferred*`), the route match, `X-Void-Routing`, `x-isr-cache`, bindings and dev triggers.
 
@@ -144,7 +144,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 | **Next.js** | `create-next-app`: `--ts/--js`, `--tailwind`, `--react-compiler`, `--cache-components`, `--eslint/--biome/--no-linter`, `--app`, `--api`, `--src-dir`, `--empty`, `--rspack`, `--import-alias`, `--use-*`, **`--example`**, `--skip-install`, `--disable-git`, **`--agents-md`**, `--agent-feedback` | — | None | **`next upgrade [--revision] [--agent …] [--ci …]`** (`--ci` sets up scheduled upgrades on GitHub), `@next/codemod` |
 | **React Router** | `create-react-router --template <repo>` | — | None (`react-router reveal` ejects entry files) | — |
 | **TanStack** | `@tanstack/cli create` (package manager, add-ons); TanStack Builder (web, AI-first); `gitpick` examples | Add-ons at create time | None (auto-filled `createFileRoute` paths) | — |
-| **Nuxt** | `create nuxt@latest` (npm/pnpm/bun/deno), `nuxt init` | **`nuxt module add <name>`** | `nuxt add` (component, page, layout, api…, from memory, **unverified**: CLI docs live in nuxt/cli) | **`nuxt upgrade`** |
+| **Nuxt** | `create nuxt@latest` (npm/pnpm/bun/deno), `nuxt init` | **`nuxt module add <name>`** | `nuxt add-template <template> <name>` (page, layout, component, api and others; nuxt.com `docs/4.x/api/commands/add-template`) | **`nuxt upgrade`** |
 | **SvelteKit** | `sv create` | **`sv add`** (prettier, eslint, vitest, playwright, better-auth, tailwind, drizzle, paraglide, mdsvex, storybook, `sveltekit-adapter=…`, mcp) | None | **`sv migrate sveltekit-3` / `app-state`** |
 | **SolidStart** | `npm create solid` (template or official example, TS) | — | None | — |
 | **Astro** | `create astro --template <example\|user/repo> --add <integration>` | **`astro add <integration>`** (installs + edits config) | None | — (agent prompt in the upgrade guide) |
@@ -154,7 +154,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 - The others invest in **ecosystem installers** (`astro add`, `sv add`, `nuxt module add`) and **upgrade codemods** (Next.js, SvelteKit, Nuxt). Void has neither. `void migrate` only migrates config, not code.
 
 **Void gap:** partial.
-- Page/layout generator (unverified competitor: Nuxt).
+- Page/layout generator (Nuxt).
 - Add-on/integration installer (Common: Nuxt, SvelteKit, Astro).
 - Example/template flag (Common: Next.js `--example`, React Router `--template`, Astro `--template`, SolidStart, TanStack).
 - Code-upgrade codemods (Common: Next.js, Nuxt, SvelteKit).
@@ -199,7 +199,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 - The design space runs from **"we emit spans"** (Next.js, SvelteKit) to **"we give you wrap points"** (React Router: read-only, can't break the app). Both need a hook that runs before app code. On Workers that also implies an `AsyncLocalStorage`-style context, which Void already uses (`requestContext`, src `runtime/routing/index.ts`).
 - Void's natural span boundaries are already explicit in the compiled Hono app: routing rules, middleware chain, route handler/loader, action, page render, deferred streaming, ISR lookup.
 
-**Void gap:** missing. Common (3 stable: Next.js, React Router, SvelteKit; + TanStack [exp]). Design notes:
+**Void gap:** missing. Next.js, React Router and SvelteKit support it; TanStack only documents an experimental manual recipe. Design notes:
 - Should be target-agnostic: Cloudflare has its own Workers tracing (not wired; not found), while Node can use the OTel SDK.
 - Client navigation hooks (Next.js `onRouterTransitionStart`, React Router `router.instrument`) would sit in the shared `navigation-engine.ts`, so they would cover all 4 adapters at once.
 
@@ -217,8 +217,8 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 | **Astro** | None (Logger API; Sentry integration) | — | — |
 
 **Void gap:** missing.
-- Server hook: Common (4: Next.js, React Router, Nuxt, SvelteKit; + TanStack and SolidStart partial).
-- Client hook: Common (4: React Router, TanStack, Nuxt, SvelteKit).
+- Server hook: Next.js, React Router, Nuxt and SvelteKit have one. TanStack, SolidStart and Astro cover part of it.
+- Client hook: React Router, TanStack, Nuxt and SvelteKit have one.
 
 Design notes:
 - Must see loader, action, middleware, render and deferred-stream errors (deferred rejections are masked in production), and on Workers it must run inside `waitUntil`.
@@ -237,7 +237,7 @@ Design notes:
 | **SolidStart** | None |
 | **Astro** | None in core (Vercel adapter `webAnalytics` for `@vercel/analytics` ≤1.3; toolbar Audit) |
 
-**Void gap:** missing, but Differentiator (1). The valuable part is soft-navigation attribution. Void's client router knows navigation IDs (`navigation-engine.ts`), so it could tag metrics per visit across all 4 adapters.
+**Void gap:** missing, but only Next.js has one. The valuable part is soft-navigation attribution. Void's client router knows navigation IDs (`navigation-engine.ts`), so it could tag metrics per visit across all 4 adapters.
 
 ### Logging helpers
 
@@ -272,8 +272,8 @@ Design notes:
 | **Astro** | — | **`astro build --timings`** (7.4) |
 
 **Void gap:** missing.
-- Analyzer: Differentiator (2: Next.js, Nuxt).
-- Build timings/profiling: Common (3: Next.js, React Router, Astro).
+- Analyzer (Next.js, Nuxt).
+- Build timings or profiling (Next.js, React Router, Astro).
 
 A Void-specific angle: per-page client chunk size would also show island payoff (zero-JS islands vs hydrated pages) and Worker bundle size against Workers limits. Void already enforces a Free-plan-compatible-by-default policy.
 

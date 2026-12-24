@@ -2,6 +2,8 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
+**Markers:** [exp] experimental, unstable or canary
+
 **Note:** Every claim that Void lacks something was checked by searching `packages/` and `docs/`; the search terms are listed in each section.
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
@@ -12,17 +14,17 @@ Markdown is a strength: pages work in all four UI libraries, with syntax highlig
 
 ## Most important gaps
 
-1. **Components in Markdown always ship JavaScript.** Even a static chart has to be a hydrated island. Five others can render it on the server only.
-2. **No Markdown plugins.** There is no way to add math, diagrams or custom syntax. Next.js and Astro allow it.
-3. **No checked content collections.** Frontmatter isn't validated against a schema. Astro and Nuxt can do this.
+1. **Components in Markdown always ship JavaScript.** Even a static chart has to be a hydrated island. Six others can render it on the server only, one of them experimentally. <!-- gap 12: Server-rendered components in Markdown (MDX/MDC-style) -->
+2. **No Markdown plugins.** There is no way to add math, diagrams or custom syntax. Next.js and Astro allow it. <!-- gap 12: Markdown plugin hook -->
+3. **No checked content collections.** Frontmatter isn't validated against a schema. Astro and Nuxt can do this. <!-- gap 12: Schema-validated content collections -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Server-rendered components in Markdown (MDX/MDC-style) | Next.js (MDX), Astro (MDX), SolidStart (`.mdx` routes), SvelteKit (mdsvex add-on), Nuxt (MDC via `@nuxt/content`); React Router RSC only (unstable) | Common (5) | Void's islands pipeline already server-renders static components in `.island.*` pages. Allowing non-island imports in `.md` `<script>` to render statically would cover most of this without MDX. Real MDX would be JSX-based and React/Solid-flavoured, so the 4-adapter impact is uneven. |
-| Markdown plugin hook | Next.js (remark/rehype), Astro (`satteri()` or `unified()` processor) | Differentiator (2) | Expose markdown-it `use()` in `voidMarkdown()` options. |
-| Schema-validated content collections | Astro (content + live collections, Zod), Nuxt (`@nuxt/content` collections) | Differentiator (2) | `@void/md/pages` is a starting point (path, title, frontmatter, headings). |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Server-rendered components in Markdown (MDX/MDC-style) | Next.js (MDX); React Router [exp] (MDX in RSC mode only); Nuxt (MDC via `@nuxt/content`); SvelteKit (mdsvex add-on); SolidStart (`.mdx` routes); Astro (MDX) | Void's islands pipeline already server-renders static components in `.island.*` pages. Allowing non-island imports in `.md` `<script>` to render statically would cover most of this without MDX. Real MDX would be JSX-based and React/Solid-flavoured, so the 4-adapter impact is uneven. |
+| Markdown plugin hook | Next.js (remark/rehype); Astro (`satteri()` or `unified()` processor) | Expose markdown-it `use()` in `voidMarkdown()` options. |
+| Schema-validated content collections | Nuxt (`@nuxt/content` collections); Astro (content + live collections, Zod) | `@void/md/pages` is a starting point (path, title, frontmatter, headings). |
 
 ## Where Void is ahead
 

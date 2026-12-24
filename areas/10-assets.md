@@ -2,6 +2,8 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
+**Markers:** [partial] covers only part of it; not counted
+
 **Note:** Every claim that Void lacks something was checked by searching `packages/` and `docs/`; the search terms are listed in each section.
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
@@ -14,21 +16,21 @@ Void has no built-in image, font or third-party script optimization.
 
 ## Most important gaps
 
-1. **No image optimization.** Images on a page are served as they are, with no resizing or format conversion. Next.js, Astro, Nuxt and SvelteKit have it.
-2. **No font optimization.** Fonts aren't self-hosted, trimmed or preloaded automatically. Next.js, Astro and Nuxt do this.
-3. **Little control over third-party scripts.** They load with plain `async` or `defer`, and a page's own scripts don't run when visitors reach it by client navigation. Next.js and Nuxt can delay them.
+1. **No image optimization.** Images on a page are served as they are, with no resizing or format conversion. Next.js, Astro, Nuxt and SvelteKit have it. <!-- gap 10: Image optimization (component + pipeline) -->
+2. **No font optimization.** Fonts aren't self-hosted, trimmed or preloaded automatically. Next.js, Astro and Nuxt do this. <!-- gap 10: Font optimization (self-host, subset, fallback metrics, preload) -->
+3. **Little control over third-party scripts.** They load with plain `async` or `defer`, and a page's own scripts don't run when visitors reach it by client navigation. Next.js and Nuxt can delay them. <!-- gap 10: Third-party script loading strategies -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Image optimization (component + pipeline) | Next.js (`next/image`, runtime), Astro (`astro:assets`, build + runtime), Nuxt (`@nuxt/image` official module), SvelteKit (`@sveltejs/enhanced-img`, build-time, local only) | Common (4) | Needs a component in 4 adapters plus a Markdown `![]()` hook. Workers runtime has no sharp: build-time transforms for prerendered/static pages, plus a pluggable runtime service (Cloudflare Images binding, as in Astro's `cloudflare-binding`). |
-| Remote image allowlist / SSRF-safe proxy | Next.js (`remotePatterns`, `dangerouslyAllowLocalIP`), Astro (`domains`, `remotePatterns`), Nuxt Image | Common (3) | Required as soon as a runtime endpoint exists. Copy Astro's "redirect targets must match" rule. |
-| Image CDN providers / custom loaders | Next.js (`loader`/`loaderFile`), Astro (image services + adapter CDNs), Nuxt Image (providers) | Common (3) | Fits Void's target model (Cloudflare default, Node/Bun/Deno alternatives). |
-| Blur/LQIP placeholder | Next.js (auto `blurDataURL` for static imports); Nuxt Image (from memory, unverified) | Differentiator (1–2) | Build-time only for static imports. |
-| Font optimization (self-host, subset, fallback metrics, preload) | Next.js (`next/font`), Astro (Fonts API), Nuxt (`@nuxt/fonts` official module); SvelteKit opt-in preload only | Common (3) | UI-library-agnostic. Config-driven (Astro) maps onto Void config `head` + per-route CSS. Per-route preload needs Next.js-style tracking of which routes use which font. |
-| Third-party script loading strategies | Next.js (`next/script` `afterInteractive`/`lazyOnload`/`beforeInteractive`), Nuxt (`@nuxt/scripts` triggers, proxies) | Differentiator (2) | The client runtime is shared across adapters, so one implementation serves all 4. Head scripts also need client-nav support (see area 9). |
-| Worker offloading (Partytown) | Astro (`@astrojs/partytown`); Next.js `worker` is experimental and Pages Router only | Differentiator (1) | — |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Image optimization (component + pipeline) | Next.js (`next/image`, runtime); Nuxt (`@nuxt/image` official module); SvelteKit (`@sveltejs/enhanced-img`, build-time, local only); Astro (`astro:assets`, build + runtime) | Needs a component in 4 adapters plus a Markdown `![]()` hook. Workers runtime has no sharp: build-time transforms for prerendered/static pages, plus a pluggable runtime service (Cloudflare Images binding, as in Astro's `cloudflare-binding`). |
+| Remote image allowlist / SSRF-safe proxy | Next.js (`remotePatterns`, `dangerouslyAllowLocalIP`); Nuxt (`@nuxt/image`); Astro (`domains`, `remotePatterns`) | Required as soon as a runtime endpoint exists. Copy Astro's "redirect targets must match" rule. |
+| Image CDN providers / custom loaders | Next.js (`loader`/`loaderFile`); Nuxt (`@nuxt/image` providers); Astro (image services + adapter CDNs) | Fits Void's target model (Cloudflare default, Node/Bun/Deno alternatives). |
+| Blur/LQIP placeholder | Next.js (automatic `blurDataURL` for static imports); Nuxt (`@nuxt/image` `placeholder`) | Build-time only for static imports. |
+| Font optimization (self-host, subset, fallback metrics, preload) | Next.js (`next/font`); Nuxt (`@nuxt/fonts` official module); Astro (Fonts API); SvelteKit [partial] (opt-in preload only) | UI-library-agnostic. Config-driven (Astro) maps onto Void config `head` + per-route CSS. Per-route preload needs Next.js-style tracking of which routes use which font. |
+| Third-party script loading strategies | Next.js (`next/script` `afterInteractive`/`lazyOnload`/`beforeInteractive`); Nuxt (`@nuxt/scripts` triggers, proxies) | The client runtime is shared across adapters, so one implementation serves all 4. Head scripts also need client-nav support (see area 9). |
+| Worker offloading (Partytown) | Astro (`@astrojs/partytown`); Next.js [partial] (`worker`, experimental and Pages Router only) | — |
 
 ## Comparison
 

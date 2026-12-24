@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default) · [prev] Next.js's pre-16 caching model, still documented
+**Markers:** [exp] experimental, unstable or canary · [partial] covers only part of it; not counted · [CC] Next.js with Cache Components on (the create-next-app default) · [prev] Next.js's pre-16 caching model, still documented
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -16,36 +16,36 @@ Void renders pages on the server in all four UI libraries, but only React pages 
 
 ## Most important gaps
 
-1. **Deferred data never reaches the server HTML.** Crawlers and visitors without JavaScript see only the fallback. Six others stream it, one of them experimentally.
-2. **Prerender errors don't stop the build.** A page that fails only logs a warning, so it can go unnoticed. Five others can fail the build.
-3. **No client-only component.** There is no built-in way to render just one part of a page in the browser. Five others have one.
+1. **Deferred data never reaches the server HTML.** Crawlers and visitors without JavaScript see only the fallback. Six others stream it, one of them experimentally. <!-- gap 02: Deferred/Suspense content rendered as **HTML** in the stream (SEO, no-JS) -->
+2. **Prerender errors don't stop the build.** A page that fails only logs a warning, so it can go unnoticed. Five others can fail the build. <!-- gap 02: Fail the build on prerender errors -->
+3. **No client-only component.** There is no built-in way to render just one part of a page in the browser. Five others have one. <!-- gap 02: Component-level client-only rendering -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Deferred/Suspense content rendered as **HTML** in the stream (SEO, no-JS) | Next.js, React Router, TanStack, SolidStart (out-of-order boundary HTML); Astro (in-order async components); Nuxt [exp] | Table stakes (6; 5 stable) | React: stop aborting after the shell and let React stream `$RC` chunks, and keep data scripts for client state. Vue/Svelte/Solid need the component-streaming row first. ISR already stores full streams. Keep the status/head-before-first-byte guarantee |
-| Configurable prerender concurrency / retries / filter | Concurrency: React Router, TanStack, Nuxt, SvelteKit, SolidStart, Astro. Retries: TanStack, Nitro. Filter/ignore: TanStack, Nuxt, SolidStart | Table stakes (6) for concurrency | Void is parallel (4) by default, so this is about control, not speed |
-| User-owned document shell in Pages mode | Next.js, React Router, TanStack, SvelteKit, SolidStart, Astro | Table stakes (6) | Void offers head + `htmlAttrs`/`bodyAttrs` only (Nuxt is similar). Custom SSR mode already gives full control |
-| Component streaming in Vue/Solid adapters | SolidStart (default `mode: "stream"`); Nuxt [exp] `renderToWebStream`. SvelteKit doesn't (Svelte parity) | Per-adapter partner: Solid behind a stable partner; Vue behind an experimental one | `solid-js/web` `renderToStream`, Vue `renderToWebStream`. Island pages would also need it |
-| Static shell with dynamic holes (PPR / server islands) | Next.js (PPR, default with CC); Astro (`server:defer`) | Differentiator (2) | Server islands fit Void's island wrapper + edge ISR. Needs an island endpoint, encrypted or signed props, per-island cache key, and cookie-bypass rules |
-| Server components | Next.js (stable); React Router, TanStack, Nuxt [exp] | Common (4; 1 stable) | React-only in practice. Conflicts with Void's Inertia-style JSON page protocol; large dependency (`@vitejs/plugin-rsc`) |
-| Global SPA switch for Pages mode (shell + loading template) | React Router (`ssr:false`, root prerendered), TanStack (`spa.enabled`, `/_shell.html`), Nuxt (`ssr:false` + `spaLoadingTemplate`), SvelteKit (root `ssr=false` + fallback), SolidStart (`ssr:false`) | Common (5) | Void's loaders are server-only, so the SPA shell would still call the Worker for page JSON. Could reuse `ssr=false` + `routing.fallbacks` |
-| Component-level client-only rendering | Next.js (`dynamic ssr:false`, `use(browser())`), TanStack (`<ClientOnly>`, `useHydrated`), Nuxt (`<ClientOnly>`, `.client.vue`), SolidStart (`clientOnly()`), Astro (`client:only`) | Common (5) | Needed in all 4 adapters, plus a `client:only`-style island strategy |
-| Subtree/pattern inheritance of mode flags (`ssr`, zero-JS, prerender) | Next.js (layout segment config), TanStack (parent→child `ssr`), Nuxt (`routeRules` globs), SvelteKit (layout cascade) | Common (4) | Layouts have no companion file. Either add layout `.server.ts` exports or a `routing.ssr` pattern map like `routing.revalidate` |
-| SSR'd fallback / parent layouts for client-only pages | React Router (`HydrateFallback`, ancestors SSR'd), TanStack (`pendingComponent`, ancestors SSR'd), Nuxt (`spaLoadingTemplate`) | Common (3) | Today `ssr=false` blanks the whole `#app`. Rendering layouts server-side with a page placeholder needs adapter work |
-| Lazy-hydration options: idle `timeout`, visible `rootMargin`/`threshold` | Nuxt, TanStack [exp], Astro | Common (3) | Attribute syntax is a string. Options need syntax (`'visible:200px'`?) or a second attribute. Also validate strategy strings (typos silently never hydrate today) |
-| `interaction` hydration (with event replay) | Nuxt (`hydrate-on-interaction`), TanStack [exp] (`interaction()`, re-dispatch) | Differentiator (2) | Island wrapper `div` can listen; replay is library-specific |
-| `never` / `condition` / `delay` strategies | Nuxt (`hydrate-never`, `hydrate-when`, `hydrate-after`); TanStack [exp] (`never()`, `condition()`) | Differentiator (2; delay 1) | `never` ≈ an unmarked import in Void; `condition` needs a client-side signal API |
-| Lazy hydration inside routed (non-island) pages | Nuxt (`Lazy*` + `hydrate-*`), TanStack [exp] (`<Hydrate>`) | Differentiator (2) | Library-specific: Vue has `hydrateOn*` built in, React needs boundary tricks |
-| Children/slots passed into islands | Astro (slots), Nuxt (interactive parent slots), Next.js (RSC children) | Common (3) | Adapter islands already use devalue (`serializePageData`). Markdown's React and Vue emitters still `JSON.stringify` props (`packages/md/src/emit-react.ts`, `emit-vue.ts`). Slots need SSR-rendered HTML passed as static children per adapter (the Vue wrapper drops slots today) |
-| Prerender crawling | TanStack (`crawlLinks`), Nuxt, SvelteKit (`crawl`), SolidStart (Nitro `crawlLinks`) | Common (4) | Runner already fetches HTML; parse `<a href>` and enqueue |
-| Fail the build on prerender errors | Next.js (fails by default), TanStack/Nuxt/SolidStart (`failOnError`), SvelteKit (`handleHttpError: 'fail'` default) | Common (5) | Void always warns. Deploy-time prerender intentionally "never blocks deploy" (keep that default there) |
-| Hydration mismatch guidance/helpers | Next.js, React Router, TanStack, Nuxt | Common (4) | Docs + `ClientOnly`/`useHydrated` + a documented React `onRecoverableError` passthrough. React already wires `onRecoverableError` internally and ignores `DEFERRED_SHELL_DIGEST` (`packages/react/src/runtime/pages-client.ts`). |
-| Per-request render-mode decision | TanStack (`ssr` fn), SolidStart (`createHandler` options fn, inferred) | Differentiator (2) | Could hang off middleware (`c.set('ssr', false)`) |
-| Parent→child static-param chaining | Next.js (`generateStaticParams` receives parent params) | Differentiator (1) | Void has no layout companions to host it |
-| Stream timeout for deferred data | React Router (`streamTimeout`, 4950 ms default) | Differentiator (1) | Reject pending groups with `__rejectDeferred` after N ms |
-| Bot-aware buffering | Next.js (`htmlLimitedBots`), Nuxt (`botRegex`), TanStack Start (on by default) | Common (3) | Only useful once deferred HTML streams |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Deferred/Suspense content rendered as **HTML** in the stream (SEO, no-JS) | Next.js; React Router; TanStack Start; Nuxt [exp]; SolidStart (out-of-order boundary HTML); Astro (in-order async components) | React: stop aborting after the shell and let React stream `$RC` chunks, and keep data scripts for client state. Vue/Svelte/Solid need the component-streaming row first. ISR already stores full streams. Keep the status/head-before-first-byte guarantee |
+| Configurable prerender concurrency / retries / filter | React Router (concurrency); TanStack Start (concurrency, retries, filter); Nuxt (concurrency, ignore rules, retries through Nitro); SvelteKit (concurrency); SolidStart (concurrency, filter); Astro (concurrency) | The count is for concurrency. Void is parallel (4) by default, so this is about control, not speed |
+| User-owned document shell in Pages mode | Next.js; React Router; TanStack Start; SvelteKit; SolidStart; Astro | Void offers head + `htmlAttrs`/`bodyAttrs` only (Nuxt is similar). Custom SSR mode already gives full control |
+| Component streaming in Vue/Solid adapters | Nuxt [exp] (`renderToWebStream`); SolidStart (default `mode: "stream"`) | Only the Vue and Solid adapters lack it, so Nuxt and SolidStart are the direct comparison. SvelteKit doesn't stream components either. `solid-js/web` `renderToStream`, Vue `renderToWebStream`. Island pages would also need it |
+| Static shell with dynamic holes (PPR / server islands) | Next.js (PPR, default with CC); Astro (`server:defer`) | Server islands fit Void's island wrapper + edge ISR. Needs an island endpoint, encrypted or signed props, per-island cache key, and cookie-bypass rules |
+| Server components | Next.js; React Router [exp]; TanStack Start [exp]; Nuxt [exp] | React-only in practice. Conflicts with Void's Inertia-style JSON page protocol; large dependency (`@vitejs/plugin-rsc`) |
+| Global SPA switch for Pages mode (shell + loading template) | React Router (`ssr:false`, root prerendered); TanStack Start (`spa.enabled`, `/_shell.html`); Nuxt (`ssr:false` + `spaLoadingTemplate`); SvelteKit (root `ssr=false` + fallback); SolidStart (`ssr:false`); Next.js [partial] (static export with client components; no app-wide switch or single shell) | Void's loaders are server-only, so the SPA shell would still call the Worker for page JSON. Could reuse `ssr=false` + `routing.fallbacks` |
+| Component-level client-only rendering | Next.js (`dynamic ssr:false`, `use(browser())`); TanStack Start (`<ClientOnly>`, `useHydrated`); Nuxt (`<ClientOnly>`, `.client.vue`); SolidStart (`clientOnly()`); Astro (`client:only`) | Needed in all 4 adapters, plus a `client:only`-style island strategy |
+| Subtree/pattern inheritance of mode flags (`ssr`, zero-JS, prerender) | Next.js (layout segment config); TanStack Start (parent→child `ssr`); Nuxt (`routeRules` globs); SvelteKit (layout cascade) | Layouts have no companion file. Either add layout `.server.ts` exports or a `routing.ssr` pattern map like `routing.revalidate` |
+| SSR'd fallback / parent layouts for client-only pages | React Router (`HydrateFallback`, ancestors SSR'd); TanStack Start (`pendingComponent`, ancestors SSR'd); Nuxt (`spaLoadingTemplate`) | Today `ssr=false` blanks the whole `#app`. Rendering layouts server-side with a page placeholder needs adapter work |
+| Lazy-hydration options: idle `timeout`, visible `rootMargin`/`threshold` | TanStack Start [exp]; Nuxt; Astro | Attribute syntax is a string. Options need syntax (`'visible:200px'`?) or a second attribute. Also validate strategy strings (typos silently never hydrate today) |
+| `interaction` hydration (with event replay) | TanStack Start [exp] (`interaction()`, re-dispatch); Nuxt (`hydrate-on-interaction`) | Island wrapper `div` can listen; replay is library-specific |
+| `never` / `condition` / `delay` strategies | TanStack Start [exp] (`never()`, `condition()`); Nuxt (`hydrate-never`, `hydrate-when`, `hydrate-after`) | `never` ≈ an unmarked import in Void; `condition` needs a client-side signal API |
+| Lazy hydration inside routed (non-island) pages | TanStack Start [exp] (`<Hydrate>`); Nuxt (`Lazy*` + `hydrate-*`) | Library-specific: Vue has `hydrateOn*` built in, React needs boundary tricks |
+| Children/slots passed into islands | Next.js (RSC children); Nuxt (interactive parent slots); Astro (slots) | Adapter islands already use devalue (`serializePageData`). Markdown's React and Vue emitters still `JSON.stringify` props (`packages/md/src/emit-react.ts`, `emit-vue.ts`). Slots need SSR-rendered HTML passed as static children per adapter (the Vue wrapper drops slots today) |
+| Prerender crawling | TanStack Start (`crawlLinks`); Nuxt; SvelteKit (`crawl`); SolidStart (Nitro `crawlLinks`) | Runner already fetches HTML; parse `<a href>` and enqueue |
+| Fail the build on prerender errors | Next.js (fails by default); TanStack Start (`failOnError`); Nuxt (`failOnError`); SvelteKit (`handleHttpError: 'fail'` by default); SolidStart (`failOnError`) | Void always warns. Deploy-time prerender intentionally "never blocks deploy" (keep that default there) |
+| Hydration mismatch guidance/helpers | Next.js; React Router; TanStack Start; Nuxt | Docs + `ClientOnly`/`useHydrated` + a documented React `onRecoverableError` passthrough. React already wires `onRecoverableError` internally and ignores `DEFERRED_SHELL_DIGEST` (`packages/react/src/runtime/pages-client.ts`). |
+| Per-request render-mode decision | TanStack Start (`ssr` fn); SolidStart (`createHandler` options fn, inferred) | Could hang off middleware (`c.set('ssr', false)`) |
+| Parent→child static-param chaining | Next.js (`generateStaticParams` receives parent params) | Void has no layout companions to host it |
+| Stream timeout for deferred data | Same as [Deferred stream timeout](03-data-loading.md) | Reject pending groups with `__rejectDeferred` after N ms |
+| Bot-aware buffering | Next.js (`htmlLimitedBots`); TanStack Start (on by default); Nuxt (`botRegex`) | Only useful once deferred HTML streams |
 
 ## Where Void is ahead
 

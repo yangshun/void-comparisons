@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [N5] new or changed in Nuxt 5 · (src) found in Void's source but not in its docs · (unverified) not confirmed in docs or source
+**Markers:** [exp] experimental, unstable or canary · [opt-in] needs setup by the app · [partial] covers only part of it; not counted · [N5] new or changed in Nuxt 5 · (src) found in Void's source but not in its docs · (unverified) not confirmed in docs or source
 
 **Note:** Deployment is compared as a **framework capability**: what the build emits, which runtimes it targets, how hosts plug in, and which edge rules live in config. Void's `void deploy` provisioning and rollback are out of scope, except where they change framework behavior (for example, ISR and deploy-time prerendering exist only on the Cloudflare target).
 
@@ -18,35 +18,35 @@ Void builds for Cloudflare Workers by default. It also builds for Node, Bun and 
 
 ## Most important gaps
 
-1. **No Vercel or Netlify target.** There is also no public adapter API for adding one. All seven others support both hosts.
-2. **No base path.** The app has to sit at the root of its domain. All seven others have one.
-3. **No asset CDN option.** Scripts and styles always load from the app's own root path. Six others have one, one of them experimentally.
-4. **Self-hosting is basic.** Production needs `node_modules`, and the server has no host, proxy or graceful-shutdown settings. Four others have these settings.
+1. **No Vercel or Netlify target.** There is also no public adapter API for adding one. All seven others support both hosts. <!-- gap 13: Vercel / Netlify / serverless targets -->
+2. **No base path.** The app has to sit at the root of its domain. All seven others have one. <!-- gap 13: App base path -->
+3. **No asset CDN option.** Scripts and styles always load from the app's own root path. Six others have one, one of them experimentally. <!-- gap 13: Asset prefix / CDN -->
+4. **Self-hosting is basic.** Production needs `node_modules`, and the server has no host, proxy or graceful-shutdown settings. Four others have these settings. <!-- gap 13: Production server settings (host, proxy headers, body limit, graceful shutdown) -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| App base path | Next.js `basePath`; React Router `basename`; TanStack `basepath`; Nuxt `app.baseURL` ([N5] fixed at build); SvelteKit `paths.base`; SolidStart `<Router base>`; Astro `base` | Table stakes (7) | Touches the route matcher, typed `routeUrl()`/`RouteDestination`, `Link`/`useForm`/`visit` in **all 4 adapters**, edge rules (Next.js opts rules in by default, `basePath: false` per rule), `/_void/pages/*.json`, `/api` detection, ISR keys. Prerequisite for zones. |
-| Vercel / Netlify / serverless targets | All 7 (adapters, presets or Vite plugins) | Table stakes (7) | `app.js` is already a fetch handler. The blockers are the Cloudflare-only features (ISR, `void/env`, bindings) and having no way to describe host routing/edge rules to the platform. |
-| App-wide SPA mode for Pages apps | Next.js export/SPA guide; React Router `ssr: false`; TanStack `spa.enabled`; Nuxt `ssr: false`; SvelteKit `ssr = false` + `fallback`; SolidStart `ssr: false` | Table stakes (6) | Per-page `ssr = false` exists; missing are a global default and a single SPA-fallback shell. Overlaps area 2. |
-| Public adapter / preset API | Next.js Adapter API; React Router presets + `createRequestHandler`; Nuxt Nitro presets (+ [exp] server-builder contract); SvelteKit `Adapter`; Astro `setAdapter` | Common (5) | Would need to expose: build outputs (prerendered files, server entry, assets), the merged routing rules, the static-vs-Worker split (`asset-worker-bypass.ts`), plus a feature-support declaration (Astro-style) to replace the hard-coded per-target table. |
-| Asset prefix / CDN | Next.js `assetPrefix`; Nuxt `app.cdnURL`; SvelteKit `paths.assets`; SolidStart Vite `base` as a full URL; Astro `build.assetsPrefix`; TanStack `transformAssets` [exp] | Table stakes (5 stable + 1 exp) | Today even Vite `base` isn't applied to SSR asset tags (`runtime/routing/assets.ts` hard-codes `/`); fix that first. Interacts with the hashed-asset cache policy and the Cloudflare asset-Worker bypass. |
-| Per-route and preserve/ignore trailing slash | TanStack `trailingSlash: 'preserve'`; SvelteKit per-page `never` / `always` / `ignore`; Astro `trailingSlash: 'ignore'` | Common (3) | `routing.trailingSlash` is `false` or `true`. It redirects, writes `posts.html` or `posts/index.html`, and typed routes follow it. API routes stay as they are. Missing: a per-route override, `preserve` / `ignore`, and Next.js's `skipTrailingSlashRedirect`. |
-| Server-side page caching on Node/Bun/Deno | Next.js (ISR + `cacheHandler`), Nuxt (Nitro `swr`/`cache` on any preset), Astro (`memoryCache()` provider) | Common (3) | `packages/isr` is built on Cloudflare storage and the edge cache. Needs a storage abstraction; deploy-time prerender also depends on it. |
-| Self-contained Node output (dependency bundling or tracing) | Next.js `standalone` (nft); Nuxt `.output` (all deps bundled); SvelteKit `adapter-bun` `compile` | Common (3) | Currently only `void`-related packages are inlined; `@hono/node-server` stays external. Option: `ssr.noExternal: true` with a native-addon escape list. |
-| Production server settings (host, proxy headers, body limit, graceful shutdown) | SvelteKit adapter-node/bun (extensive env); Astro Node (`HOST`, certs, `bodySizeLimit`); Nuxt (`NITRO_HOST`, SSL, cluster); Next.js (`HOSTNAME`, shutdown guide) | Common (4) | Generated `index.js` reads only `PORT` (`compileNodeServer`). Proxy/forwarded headers also affect `c.req.url`, CSRF and origin checks elsewhere. |
-| Skew recovery beyond navigations: an update signal, and coverage for static output | Nuxt (`emitRouteChunkError: 'automatic'`; `experimental.appManifest` polling + `app:manifest:update`); SvelteKit (full navigation on a route-module load failure once a new `version` is seen; `version.pollInterval`, `updated`) | Differentiator (2) | Navigations already recover: the server compares `X-VoidPages-Build` and answers another build's GET with a reload (`pages/protocol.ts` `needsPageReload`, `pages/navigation-engine.ts` `claimDocumentReload`). A failed page or layout import reloads the document once; a second failure shows `_error` or the fallback screen. Still open: prerendered `/_void/pages/*.json` in an `output: "static"` app carry no build id, and there is no polling or `updated` flag to prompt a refresh. |
-| Strict static export validation | Next.js `output: 'export'` (build errors); SvelteKit `adapter-static` `strict` | Differentiator (2) | Void auto-adds a Worker instead. A `strict` flag would guard self-hosted `dist/client`-only deploys. |
-| Middleware rewrites, fallbacks and `_redirects` applied during client navigation | Next.js rewrites; SvelteKit `reroute`; TanStack router `rewrite` | Common (3) | Config `routing.rewrites` now apply in the client router (`docs/guide/edge/rewrites.md#client-navigation`). Middleware `c.rewrite()`, `routing.fallbacks` and `_redirects` still run only on the server; a `Link` to those URLs navigates and does not prefetch. |
-| External proxy rewrites | Next.js `rewrites()` to URLs; Nuxt `routeRules.proxy` | Differentiator (2) | Destinations are validated as internal today. Needs streaming proxying and header hygiene. |
-| Request-conditioned rules (`has`/`missing`: header, cookie, query, host) | Next.js | Differentiator (1) | Void has literal host-prefixed redirects only. |
-| Runtime-configurable public env | Nuxt `runtimeConfig.public` (`NUXT_PUBLIC_*`); SvelteKit 3 dynamic public vars | Differentiator (2) | Conflicts with the "VITE_ inlined, `.env` ignored" model; would need a payload channel (Pages page object `shared` could carry it). |
-| Typed env schema on Node/Bun/Deno | SvelteKit `defineEnvVars`, Astro `astro:env` (all adapters), Nuxt `runtimeConfig` schemas [N5] (all presets) | Common (3) | `void/env` is a CF-only import today; the schema/validation part is target-agnostic. |
-| Multi-zones / microfrontends | Next.js Multi-Zones; Nuxt `future.multiApp` [exp] | Differentiator (1 stable + 1 exp) | Depends on base path and asset prefix. |
-| Per-route runtime / region selection | SvelteKit adapter-vercel `config` (runtime, regions, memory); Next.js `runtime` (deprecated) | Differentiator (1) | Low value for an edge-first framework. |
-| Declarative per-target feature support | Astro `supportedAstroFeatures`; SvelteKit `supports.*` | Differentiator (2) | Void's compile-error table works but isn't extensible. |
-| Post-build hook exposing the build manifest | Next.js `onBuildComplete`, React Router `buildEnd`, Nuxt hooks, Astro `astro:build:*` | Common (4) | Prerequisite for third-party adapters. |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| App base path | Same as [Base path](01-routing.md) | Touches the route matcher, typed `routeUrl()`/`RouteDestination`, `Link`/`useForm`/`visit` in **all 4 adapters**, edge rules (Next.js opts rules in by default, `basePath: false` per rule), `/_void/pages/*.json`, `/api` detection, ISR keys. Prerequisite for zones. |
+| Vercel / Netlify / serverless targets | Next.js; React Router; TanStack Start; Nuxt; SvelteKit; SolidStart; Astro | The others use adapters, presets or Vite plugins. `app.js` is already a fetch handler. The blockers are the Cloudflare-only features (ISR, `void/env`, bindings) and having no way to describe host routing/edge rules to the platform. |
+| App-wide SPA mode for Pages apps | Same as [Global SPA switch for Pages mode (shell + loading template)](02-rendering.md) | Per-page `ssr = false` exists; missing are a global default and a single SPA-fallback shell. Overlaps area 2. |
+| Public adapter / preset API | Next.js (Adapter API); React Router (presets + `createRequestHandler`); Nuxt (Nitro presets; server-builder contract [exp]); SvelteKit (`Adapter`); Astro (`setAdapter`) | Would need to expose: build outputs (prerendered files, server entry, assets), the merged routing rules, the static-vs-Worker split (`asset-worker-bypass.ts`), plus a feature-support declaration (Astro-style) to replace the hard-coded per-target table. |
+| Asset prefix / CDN | Next.js (`assetPrefix`); TanStack Start [exp] (`transformAssets`); Nuxt (`app.cdnURL`); SvelteKit (`paths.assets`); SolidStart (Vite `base` as a full URL); Astro (`build.assetsPrefix`) | Today even Vite `base` isn't applied to SSR asset tags (`runtime/routing/assets.ts` hard-codes `/`); fix that first. Interacts with the hashed-asset cache policy and the Cloudflare asset-Worker bypass. |
+| Per-route and preserve/ignore trailing slash | TanStack Start (`trailingSlash: 'preserve'`); SvelteKit (per-page `never` / `always` / `ignore`); Astro (`trailingSlash: 'ignore'`) | `routing.trailingSlash` is `false` or `true`. It redirects, writes `posts.html` or `posts/index.html`, and typed routes follow it. API routes stay as they are. Missing: a per-route override, `preserve` / `ignore`, and Next.js's `skipTrailingSlashRedirect`. |
+| Server-side page caching on Node/Bun/Deno | Same as [Server HTML cache on non-Cloudflare runtimes](05-caching.md) | `packages/isr` is built on Cloudflare storage and the edge cache. Needs a storage abstraction; deploy-time prerender also depends on it. |
+| Self-contained Node output (dependency bundling or tracing) | Next.js (`standalone`, traced with nft); Nuxt (`.output`, all dependencies bundled); SvelteKit (`adapter-bun` `compile`) | Currently only `void`-related packages are inlined; `@hono/node-server` stays external. Option: `ssr.noExternal: true` with a native-addon escape list. |
+| Production server settings (host, proxy headers, body limit, graceful shutdown) | Next.js (`HOSTNAME`, shutdown guide); Nuxt (`NITRO_HOST`, SSL, cluster); SvelteKit (many environment variables in adapter-node and adapter-bun); Astro (Node adapter: `HOST`, certs, `bodySizeLimit`) | Generated `index.js` reads only `PORT` (`compileNodeServer`). Proxy/forwarded headers also affect `c.req.url`, CSRF and origin checks elsewhere. |
+| Skew recovery beyond navigations: an update signal, and coverage for static output | Nuxt (`emitRouteChunkError: 'automatic'`; `experimental.appManifest` polling + `app:manifest:update`); SvelteKit (full navigation on a route-module load failure once a new `version` is seen; `version.pollInterval`, `updated`) | Navigations already recover: the server compares `X-VoidPages-Build` and answers another build's GET with a reload (`pages/protocol.ts` `needsPageReload`, `pages/navigation-engine.ts` `claimDocumentReload`). A failed page or layout import reloads the document once; a second failure shows `_error` or the fallback screen. Still open: prerendered `/_void/pages/*.json` in an `output: "static"` app carry no build id, and there is no polling or `updated` flag to prompt a refresh. |
+| Strict static export validation | Next.js (`output: 'export'` build errors); SvelteKit (`adapter-static` `strict`) | Void auto-adds a Worker instead. A `strict` flag would guard self-hosted `dist/client`-only deploys. |
+| Middleware rewrites, fallbacks and `_redirects` applied during client navigation | Same as [Client URL rewrite for middleware rewrites and fallbacks](01-routing.md) | Config `routing.rewrites` now apply in the client router (`docs/guide/edge/rewrites.md#client-navigation`). Middleware `c.rewrite()`, `routing.fallbacks` and `_redirects` still run only on the server; a `Link` to those URLs navigates and does not prefetch. |
+| External proxy rewrites | Next.js (`rewrites()` to external URLs); Nuxt (`routeRules.proxy`, `proxyRequest`) | Destinations are validated as internal today. Needs streaming proxying and header hygiene. |
+| Request-conditioned rules (`has`/`missing`: header, cookie, query, host) | Next.js | Void has literal host-prefixed redirects only. |
+| Runtime-configurable public env | Nuxt (`runtimeConfig.public`, `NUXT_PUBLIC_*`); SvelteKit (dynamic public variables, new in 3) | Conflicts with the "VITE_ inlined, `.env` ignored" model; would need a payload channel (Pages page object `shared` could carry it). |
+| Typed env schema on Node/Bun/Deno | Nuxt ([N5] `runtimeConfig` schemas, all presets); SvelteKit (`defineEnvVars`); Astro (`astro:env`, all adapters) | `void/env` is a CF-only import today; the schema/validation part is target-agnostic. |
+| Multi-zones / microfrontends | Next.js (Multi-Zones); Nuxt [exp] (`future.multiApp`) | Depends on base path and asset prefix. |
+| Per-route runtime / region selection | SvelteKit (adapter-vercel `config`: runtime, regions, memory); Next.js [partial] (`runtime`, deprecated) | Low value for an edge-first framework. |
+| Declarative per-target feature support | SvelteKit (`supports.*`); Astro (`supportedAstroFeatures`) | Void's compile-error table works but isn't extensible. |
+| Post-build hook exposing the build manifest | Next.js (`onBuildComplete`); React Router (`buildEnd`); Nuxt (hooks); Astro (`astro:build:*`) | Prerequisite for third-party adapters. |
 
 ## Where Void is ahead
 
@@ -85,7 +85,7 @@ Void builds for Cloudflare Workers by default. It also builds for Node, Bun and 
 - **What "static" means.** Void, Astro and Nuxt treat static as "prerender what you can, keep a server for the rest". Next.js `export` and SvelteKit `adapter-static` (strict) **fail the build** when something can't be static. Void has no strict mode. If you self-host only `dist/client/`, API routes, middleware and non-prerendered pages simply 404, with no build-time signal (no strict option found in config.ts).
 - **Two prerender timings are unique to Void.** There is build-time SSG, and deploy-time prerender "before traffic is routed to the new version", which seeds the ISR cache (default TTL one year, wiped on each deploy). The deploy-time path depends on Cloudflare ISR. On other targets `prerender = true` under `output: "server"` does nothing; you must use `output: "static"`.
 - **Client-navigation data for static pages.** Void (`/_void/pages/*.json`), React Router (`.data`) and Nuxt (`_payload.json`) all emit per-page data files, so static sites keep SPA navigation. Void's client also falls back to a static JSON fast path (src `navigation-engine.ts`).
-- **SPA.** 6 of 7 have an app-wide "no SSR" switch for their full router (Astro does not). Void has one only for non-Pages Vite SPAs. A Pages app must set `ssr = false` in every page companion.
+- **SPA.** Every other framework except Next.js and Astro has an app-wide "no SSR" switch for its full router. Next.js gets close with a static export of client components, which emits one HTML file per route. Void has one only for non-Pages Vite SPAs. A Pages app must set `ssr = false` in every page companion.
 
 **Void gap:** partial.
 - No app-wide `ssr: false`/SPA-shell output for Pages apps.
@@ -111,7 +111,7 @@ Void builds for Cloudflare Workers by default. It also builds for Node, Bun and 
 - **Per-route runtime is a niche.** Only SvelteKit's Vercel adapter does it in a stable way (per-route `runtime`/`regions`/`memory`). Next.js deprecated its version.
 - **Fetch-handler portability.** React Router (`createRequestHandler`), TanStack (`export default { fetch }`), Astro (`createApp()`) and Void (`app.js`) all expose a Web-standard handler. Void's handler exists **only** for non-Cloudflare targets, and those lose the Cloudflare-only features.
 
-**Void gap:** partial. Vercel, Netlify and AWS Lambda/serverless targets are missing (7/7 others reach Vercel and Netlify). There is no per-route runtime (Differentiator; low priority).
+**Void gap:** partial. Vercel, Netlify and AWS Lambda/serverless targets are missing (all seven others reach Vercel and Netlify). There is no per-route runtime (Differentiator; low priority).
 
 ### Feature parity across targets (what breaks where)
 
@@ -224,7 +224,7 @@ Design note: Void already has the pieces an adapter would need: a fetch-handler 
 
 **Void gap:** partial.
 - External proxy rewrites (Differentiator: Next.js, Nuxt).
-- Middleware rewrites, fallbacks and `_redirects` applied in client navigation (Common: Next.js, TanStack, SvelteKit). Config `routing.rewrites` already apply.
+- Middleware rewrites, fallbacks and `_redirects` applied in client navigation (Common: Next.js, TanStack, SvelteKit, SolidStart). Config `routing.rewrites` already apply.
 - No `afterFiles` phase.
 
 ### Trailing slash
@@ -256,7 +256,7 @@ Design note: Void already has the pieces an adapter would need: a fetch-handler 
 | **Astro** | `base` (+ `--base`) | **Manual prefixing** (no link helper) | `build.assetsPrefix` (string, or a per-extension map with `fallback`) | `BASE_URL` normalized by `trailingSlash`. |
 
 **Void gap:** missing on both counts.
-- Base path is Table stakes (7/7).
+- Base path: all seven others have one.
 - Asset prefix is Table stakes (Next.js, Nuxt, SvelteKit, SolidStart, Astro stable; TanStack [exp]).
 
 Design notes:

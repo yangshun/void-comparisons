@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default) · [N5] new or changed in Nuxt 5 · (unverified) not confirmed in docs or source
+**Markers:** [exp] experimental, unstable or canary · [opt-in] needs setup by the app · [CC] Next.js with Cache Components on (the create-next-app default) · [N5] new or changed in Nuxt 5 · (unverified) not confirmed in docs or source
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -14,51 +14,51 @@ Void's routing is file-based and server-driven: most client navigations ask the 
 
 ## Most important gaps
 
-1. **Layouts can't load their own data.** Shared data has to come from global middleware, or each page loads it again. All seven others support this.
-2. **No base path.** An app can't run under a subpath such as `example.com/shop`. All seven others have one.
-3. **No hooks before or after navigation.** Code such as page-view tracking has to watch the router's state instead. Six others have them.
+1. **Layouts can't load their own data.** Shared data has to come from global middleware, or each page loads it again. All seven others support this. <!-- gap 01: Layout-level data loading -->
+2. **No base path.** An app can't run under a subpath such as `example.com/shop`. All seven others have one. <!-- gap 01: Base path -->
+3. **No hooks before or after navigation.** Code such as page-view tracking has to watch the router's state instead. Six others have them. <!-- gap 01: Navigation lifecycle hooks (before/after navigate, router events) -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Base path | Next.js `basePath`; React Router `basename`; TanStack `basepath`; Nuxt `app.baseURL`; SvelteKit `paths.base`; Solid `<Router base>`; Astro `base` | Table stakes (7) | Touches Link rendering, active matching, `routeUrl` types, prefetch/static JSON URLs, Hono registration, redirects/rewrites, `_redirects`; same in all adapters (core) |
-| Layout-level data loading | Next.js (server-component layouts); React Router/TanStack/Solid layout route loaders; SvelteKit `+layout(.server).js`; Nuxt composables in layouts; Astro frontmatter | Table stakes (7) | Cross-listed with Area 3. Needs page-object protocol changes (per-layout props), a prefetch cache shape change, and a layout-props API in all 4 adapters |
-| Matched layout chain | React Router `useMatches`; TanStack `useMatch*`; Nuxt `useRoute`; Solid `useCurrentMatches` | Common (4) | `useRouter().page` now exposes `id`, `pattern` and `params` (`docs/reference/api/pages.md#router-page`). The layout chain is still not returned. |
-| Navigation lifecycle hooks (before/after navigate, router events) | SvelteKit `before/on/afterNavigate`; TanStack `router.subscribe`; Nuxt `afterEach` + hooks; Solid `useBeforeLeave`; Astro `astro:*` events; Next.js `onRouterTransitionStart` | Table stakes (6) | Add to the core router (`createVoidRouter`) with adapter wrappers; must cover popstate and non-GET visits |
-| Leave check that sees the destination | React Router `useBlocker(fn)` (`currentLocation`, `nextLocation`, `historyAction`); TanStack `shouldBlockFn`; Nuxt guards (`to`, `from`); SvelteKit `beforeNavigate` (`to`, `type`); Solid `useBeforeLeave` (`to`) | Common (5) | `useConfirmLeave(hasChanges)` takes a condition with no arguments and does not report where the visit goes, so a page can't allow some destinations and stop others (`pages/leave-confirmation.ts` `createLeaveGuard`). A single visit can opt out with `confirmLeave: false`. |
-| Optional segments | React Router `:x?`; TanStack `{-$x}`; Nuxt/SvelteKit/Solid `[[x]]` | Common (5) | Parser (`router/parse-filename.ts`), client regex matcher, Hono patterns, `routeUrl` types; i18n use case |
-| History `state` per entry | React Router, TanStack, SvelteKit (`page.state`), Solid, Astro | Common (5) | `history.state` already carries Void's own keys (`__voidScrollKey`, `__voidHistoryPlace`); merge user state; expose read API per adapter |
-| Code-only prefetch | SvelteKit `preload-code`; TanStack `loadRouteChunk`; Solid `usePreloadRoute`; Next.js `auto`; Nuxt (code + payload only for prerendered) | Common (5) | New strategy flag (e.g. `prefetch={{ data: false }}`); components already loadable separately |
-| Programmatic route definition / injection | React Router config; TanStack code/virtual; Nuxt `pages:extend`/`extendPages`; Solid config; Astro `injectRoute` | Common (5) | Needed for Void plugins to contribute pages; must feed codegen (typed routes) and the eager manifest |
-| Param types inferred from the component file, and typed `c.req.param()` without a cast | React Router `+types`; TanStack inferred; Nuxt 5 `useRoute()` in a page; SvelteKit `$types` | Common (4) | `useParams<'/users/:id'>()` and `PageParams<'/posts/:slug'>` shipped (`codegen/route-types.ts`). A wrong pattern or param name is a type error. The pattern is not inferred from the file, and `c.req.param()` still needs `as PageParams<…>`. Next.js also requires a route literal. |
-| Zero-length / optional catch-all | Next.js `[[...x]]`; SvelteKit `[...rest]`; Solid `*`; Astro `[...rest]` | Common (4) | Pattern `:p{.+}` → allow empty; decide the param value (`''` vs `undefined`) |
-| Param matchers affecting matching | SvelteKit `[id=matcher]`; TanStack `params.parse`; Nuxt regex path / `validate`; Solid `matchFilters` | Common (4) | Must run identically in the client matcher and Hono; Standard Schema reuse from `withValidator` |
-| Modal routes: intercept / mask | Next.js intercepting; React Router & TanStack `mask`; SvelteKit shallow routing | Common (4) | Void now has shallow query/hash visits (`router.visit(..., { shallow: true })`). Intercepting routes, URL masks, and shallow visits that change the path are still missing. |
-| History `state` on shallow visits | SvelteKit `goto(..., { state })`; React Router, TanStack, Solid | Common (5) | Shallow visits write a history entry, but `history.state` still holds only Void's own keys (`__voidScrollKey`, `__voidHistoryPlace`). |
-| Layout escape/reset to an ancestor | SvelteKit `@`; React Router & TanStack `_` suffix; Solid `name(group)` | Common (4) | Void has `'!name'`/`false` only; extend `layout-resolution.ts` |
-| URL/search changes without a full loader re-run | React Router `shouldRevalidate`; TanStack `loaderDeps`; SvelteKit per-key tracking + shallow; Next.js native `pushState` | Common (4) | A regular query change still refetches. `shallow: true` skips the loader for a query or hash change on the current page. `clientProps` can skip the loader on a client navigation when the page can answer from a client cache. There is still no `shouldRevalidate` / `loaderDeps` declaration. |
-| Client route guards/middleware | Nuxt route middleware; TanStack `beforeLoad`; React Router `clientMiddleware`; SvelteKit universal `load` | Common (4) | Server middleware already runs per navigation except prefetch-cache and static-output hits; a client guard mainly matters for static output |
-| Route announcer + focus management | Next.js, SvelteKit, Astro built in; Nuxt opt-in component | Common (4) | Core + all adapters; accessibility |
-| View-transition types / direction | Next.js `transitionTypes`; TanStack `types`; Nuxt `types/toTypes/fromTypes`; Astro direction-aware animations | Common (4) | Pass `types` to `startViewTransition({ types })`; popstate direction |
-| Hash / memory routing | Nuxt `hashMode`; SvelteKit hash router; TanStack history types; Solid `HashRouter`/`MemoryRouter` | Common (4) | Needs Pages mode without a server (static JSON already exists) |
-| Static route metadata (handle/staticData/meta) | React Router `handle`; TanStack `staticData`; Nuxt page meta; Solid `info` | Common (4) | AST-extracted static export like `layout`; pairs with the introspection gap |
-| Custom restoration key | React Router `getKey`; TanStack `getScrollRestorationKey`; Nuxt `scrollBehavior` | Common (3) | `scroll-restoration.ts` keys per entry today |
-| Dedicated search-param setter | React Router `setSearchParams`; TanStack `search: prev => next`; Solid `setParams` | Common (3) | `visit()` now accepts a query updater and `queryDefaults` for the page on screen (`docs/guide/pages-routing/overview.md`). There is still no `setSearchParams`-style helper that merges without a visit. |
-| Client URL rewrite for middleware rewrites and fallbacks | SvelteKit `reroute`; TanStack `rewrite`; Solid `transformUrl` | Common (3) | `routing.rewrites` now apply in the client router (`docs/guide/edge/rewrites.md#client-navigation`). Middleware `c.rewrite()` and `routing.fallbacks` still run only on the server, so a `Link` to those URLs navigates but does not prefetch. |
-| Remount-key hook | Next.js `template`; TanStack `remountDeps`; Nuxt `key` | Common (3) | `preserveState` now works in all four adapters, and query-only navigations keep the page. There is still no per-page remount key. |
-| Documented custom-link builder | TanStack `createLink`; Nuxt `defineNuxtLink`; React Router `useLinkClickHandler` | Common (3) | `void/pages-client` helpers exist but are undocumented |
-| Relative links under typed routes | React Router `relative`; TanStack `from`; Solid `<A>` | Common (3) | `typedRoutes` currently rejects `../x` |
-| Plain `<a>` client navigation | SvelteKit; Solid; Astro ClientRouter | Common (3) | Design choice; matters for Markdown/CMS HTML in Pages mode |
-| Parallel routes / named outlets | Next.js `@slot` (stable); Nuxt named views | Differentiator (2) | One page component per URL today; large protocol change |
-| Lazy route discovery / server route resolution | React Router `routeDiscovery`; SvelteKit `router.resolution: 'server'` | Differentiator (2) | Manifest grows with page count (`pages/manifest.ts` comment) |
-| Keep-alive of departed pages | Next.js [CC] Activity; Nuxt `keepalive` | Differentiator (2) | Adapter-specific (React Activity, Vue KeepAlive) |
-| Built-in reduced-motion for transitions | Nuxt, Astro | Differentiator (2) | — |
-| Case-sensitivity option | TanStack `caseSensitive`; Nuxt `sensitive` | Differentiator (2) | Hono + client regex flag |
-| Speculation Rules prefetch/prerender | Nuxt [exp]; Astro [exp] | Differentiator (2, experimental only) | — |
-| URL mask | React Router, TanStack | Differentiator (2) | See modal routes |
-| Typed + validated search params | TanStack `validateSearch` + middlewares | Differentiator (1) | An exported page `query` schema now types `routeUrl` / `visit` / `redirect`, and `exposeQuery` feeds `usePageQuery()`. Still open: `useRouter().query`, `Link data`, a rendered error instead of JSON 400, and TanStack's inherit / retain / strip |
-| Element/container scroll restoration | TanStack `useElementScrollRestoration` | Differentiator (1) | — |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Base path | Next.js (`basePath`); React Router (`basename`); TanStack Start (`basepath`); Nuxt (`app.baseURL`; [N5] fixed at build); SvelteKit (`paths.base`); SolidStart (`<Router base>`); Astro (`base`) | Touches Link rendering, active matching, `routeUrl` types, prefetch/static JSON URLs, Hono registration, redirects/rewrites, `_redirects`; same in all adapters (core) |
+| Layout-level data loading | Same as [Layout / nested-segment loaders](03-data-loading.md) | Cross-listed with Area 3. Needs page-object protocol changes (per-layout props), a prefetch cache shape change, and a layout-props API in all 4 adapters |
+| Matched layout chain | React Router (`useMatches`); TanStack Start (`useMatch*`); Nuxt (`useRoute`); SolidStart (`useCurrentMatches`) | `useRouter().page` now exposes `id`, `pattern` and `params` (`docs/reference/api/pages.md#router-page`). The layout chain is still not returned. |
+| Navigation lifecycle hooks (before/after navigate, router events) | Next.js (`onRouterTransitionStart`); TanStack Start (`router.subscribe`); Nuxt (`afterEach` + hooks); SvelteKit (`before/on/afterNavigate`); SolidStart (`useBeforeLeave`); Astro (`astro:*` events) | Add to the core router (`createVoidRouter`) with adapter wrappers; must cover popstate and non-GET visits |
+| Leave check that sees the destination | React Router (`useBlocker(fn)` gets `currentLocation`, `nextLocation`, `historyAction`); TanStack Start (`shouldBlockFn`); Nuxt (guards get `to`, `from`); SvelteKit (`beforeNavigate` gets `to`, `type`); SolidStart (`useBeforeLeave` gets `to`) | `useConfirmLeave(hasChanges)` takes a condition with no arguments and does not report where the visit goes, so a page can't allow some destinations and stop others (`pages/leave-confirmation.ts` `createLeaveGuard`). A single visit can opt out with `confirmLeave: false`. |
+| Optional segments | React Router (`:x?`); TanStack Start (`{-$x}`); Nuxt (`[[x]]`); SvelteKit (`[[x]]`); SolidStart (`[[x]]`) | Parser (`router/parse-filename.ts`), client regex matcher, Hono patterns, `routeUrl` types; i18n use case |
+| History `state` per entry | React Router; TanStack Start; SvelteKit (`page.state`); SolidStart; Astro | `history.state` already carries Void's own keys (`__voidScrollKey`, `__voidHistoryPlace`); merge user state; expose read API per adapter |
+| Code-only prefetch | Next.js (`auto`); TanStack Start (`loadRouteChunk`); Nuxt (code + payload only for prerendered); SvelteKit (`preload-code`); SolidStart (`usePreloadRoute`) | New strategy flag (e.g. `prefetch={{ data: false }}`); components already loadable separately |
+| Programmatic route definition / injection | React Router (config); TanStack Start (code/virtual); Nuxt (`pages:extend`/`extendPages`); SolidStart (config); Astro (`injectRoute`) | Needed for Void plugins to contribute pages; must feed codegen (typed routes) and the eager manifest |
+| Param types inferred from the component file, and typed `c.req.param()` without a cast | Same as [Param types not inferred from the component file; `c.req.param()` needs a cast](08-type-safety.md) | `useParams<'/users/:id'>()` and `PageParams<'/posts/:slug'>` shipped (`codegen/route-types.ts`). A wrong pattern or param name is a type error. The pattern is not inferred from the file, and `c.req.param()` still needs `as PageParams<…>`. Next.js also requires a route literal. |
+| Zero-length / optional catch-all | Next.js (`[[...x]]`); SvelteKit (`[...rest]`); SolidStart (`*`); Astro (`[...rest]`) | Pattern `:p{.+}` → allow empty; decide the param value (`''` vs `undefined`) |
+| Param matchers affecting matching | TanStack Start (`params.parse`); Nuxt (regex path / `validate`); SvelteKit (`[id=matcher]`); SolidStart (`matchFilters`) | Must run identically in the client matcher and Hono; Standard Schema reuse from `withValidator` |
+| Modal routes: intercept / mask | Next.js (intercepting); React Router (`mask`); TanStack Start (`mask`); SvelteKit (shallow routing) | Void now has shallow query/hash visits (`router.visit(..., { shallow: true })`). Intercepting routes, URL masks, and shallow visits that change the path are still missing. |
+| History `state` on shallow visits | React Router; TanStack Start; SvelteKit (`goto(..., { state })`); SolidStart | Shallow visits write a history entry, but `history.state` still holds only Void's own keys (`__voidScrollKey`, `__voidHistoryPlace`). |
+| Layout escape/reset to an ancestor | React Router (`_` suffix); TanStack Start (`_` suffix); SvelteKit (`@`); SolidStart (`name(group)`) | Void has `'!name'`/`false` only; extend `layout-resolution.ts` |
+| URL/search changes without a full loader re-run | Next.js (native `pushState`); React Router (`shouldRevalidate`); TanStack Start (`loaderDeps`); SvelteKit (per-key tracking + shallow) | A regular query change still refetches. `shallow: true` skips the loader for a query or hash change on the current page. `clientProps` can skip the loader on a client navigation when the page can answer from a client cache. There is still no `shouldRevalidate` / `loaderDeps` declaration. |
+| Client route guards/middleware | React Router (`clientMiddleware`); TanStack Start (`beforeLoad`, function middleware `.client`); Nuxt (route middleware); SvelteKit (universal `load` can redirect) | Server middleware already runs per navigation except prefetch-cache and static-output hits; a client guard mainly matters for static output |
+| Route announcer + focus management | Next.js (built in); Nuxt [opt-in] (component); SvelteKit (built in); Astro (built in) | Core + all adapters; accessibility |
+| View-transition types / direction | Next.js (`transitionTypes`); TanStack Start (`types`); Nuxt (`types/toTypes/fromTypes`); Astro (direction-aware animations) | Pass `types` to `startViewTransition({ types })`; popstate direction |
+| Hash / memory routing | TanStack Start (history types); Nuxt (`hashMode`); SvelteKit (hash router); SolidStart (`HashRouter`/`MemoryRouter`) | Needs Pages mode without a server (static JSON already exists) |
+| Static route metadata (handle/staticData/meta) | React Router (`handle`); TanStack Start (`staticData`); Nuxt (page meta); SolidStart (`info`) | AST-extracted static export like `layout`; pairs with the introspection gap |
+| Custom restoration key | React Router (`getKey`); TanStack Start (`getScrollRestorationKey`); Nuxt (`scrollBehavior`) | `scroll-restoration.ts` keys per entry today |
+| Dedicated search-param setter | React Router (`setSearchParams`); TanStack Start (`search: prev => next`); SolidStart (`setParams`) | `visit()` now accepts a query updater and `queryDefaults` for the page on screen (`docs/guide/pages-routing/overview.md`). There is still no `setSearchParams`-style helper that merges without a visit. |
+| Client URL rewrite for middleware rewrites and fallbacks | Next.js (config `rewrites`); TanStack Start (`rewrite`); SvelteKit (`reroute`); SolidStart (`transformUrl`) | `routing.rewrites` now apply in the client router (`docs/guide/edge/rewrites.md#client-navigation`). Middleware `c.rewrite()` and `routing.fallbacks` still run only on the server, so a `Link` to those URLs navigates but does not prefetch. |
+| Remount-key hook | Next.js (`template`); TanStack Start (`remountDeps`); Nuxt (`key`) | `preserveState` now works in all four adapters, and query-only navigations keep the page. There is still no per-page remount key. |
+| Documented custom-link builder | React Router (`useLinkClickHandler`); TanStack Start (`createLink`); Nuxt (`defineNuxtLink`) | `void/pages-client` helpers exist but are undocumented |
+| Relative links under typed routes | React Router (`relative`); TanStack Start (`from`); SolidStart (`<A>`) | `typedRoutes` currently rejects `../x` |
+| Plain `<a>` client navigation | SvelteKit; SolidStart; Astro (ClientRouter) | Design choice; matters for Markdown/CMS HTML in Pages mode |
+| Parallel routes / named outlets | Next.js (`@slot`); Nuxt (named views) | One page component per URL today; large protocol change |
+| Lazy route discovery / server route resolution | React Router (`routeDiscovery`); SvelteKit (`router.resolution: 'server'`) | Manifest grows with page count (`pages/manifest.ts` comment) |
+| Keep-alive of departed pages | Next.js ([CC] Activity); Nuxt (`keepalive`) | Adapter-specific (React Activity, Vue KeepAlive) |
+| Built-in reduced-motion for transitions | Nuxt; Astro | — |
+| Case-sensitivity option | TanStack Start (`caseSensitive`); Nuxt (`sensitive`) | Hono + client regex flag |
+| Speculation Rules prefetch/prerender | Nuxt [exp]; Astro [exp] | — |
+| URL mask | React Router; TanStack Start | See modal routes |
+| Typed + validated search params | Same as [Typed and validated client search params](08-type-safety.md) | An exported page `query` schema now types `routeUrl` / `visit` / `redirect`, and `exposeQuery` feeds `usePageQuery()`. Still open: `useRouter().query`, `Link data`, a rendered error instead of JSON 400, and TanStack's inherit / retain / strip |
+| Element/container scroll restoration | TanStack Start (`useElementScrollRestoration`) | — |
 
 ## Where Void is ahead
 
@@ -96,7 +96,7 @@ Void's routing is file-based and server-driven: most client navigations ask the 
 - Void puts **UI and server code in separate files** (`x.tsx` + `x.server.ts`). `routes/` and `pages/` are separate trees that share one filename parser. React Router, TanStack and Solid colocate them in one route module and strip server exports. SvelteKit separates them the way Void does (`+page.svelte` / `+page.server.js`).
 - Void validates route files lightly compared with SvelteKit (reserved `+` names, invalid exports, misspellings, `route_conflict`). Duplicate routes or duplicate page ids are build errors. Fully shadowed dynamic pages only warn. Exporting `HEAD` is an error. Unknown exports are not rejected.
 
-**Void gap:** partial. Missing: a programmatic route definition or injection API for plugins (5/7 have one), a route-tree inspection CLI, and configurable ignore/route tokens (TanStack, Nuxt).
+**Void gap:** partial. Missing: a programmatic route definition or injection API for plugins, a route-tree inspection CLI, and configurable ignore/route tokens (TanStack, Nuxt).
 
 ### Route matching and ranking
 
@@ -137,10 +137,10 @@ Void's routing is file-based and server-driven: most client navigations ask the 
 - Void has no keep-alive of departed pages (Next.js [CC] Activity, Nuxt `keepalive`).
 
 **Void gap:** partial. Missing:
-- layout loaders/companions (7/7);
-- a layout escape/reset to an arbitrary ancestor (SvelteKit `@`, React Router/TanStack `_` suffix, Solid `(name)`: 4/7);
-- a remount-key hook (Next.js `template`, TanStack `remountDeps`, Nuxt `key`: 3/7);
-- keep-alive (2/7).
+- layout loaders/companions;
+- a layout escape/reset to an arbitrary ancestor (SvelteKit `@`, React Router/TanStack `_` suffix, Solid `(name)`);
+- a remount-key hook (Next.js `template`, TanStack `remountDeps`, Nuxt `key`);
+- keep-alive.
 
 ### Dynamic, optional and catch-all segments; param matchers
 
@@ -161,10 +161,10 @@ Void's routing is file-based and server-driven: most client navigations ask the 
 - Void's typed URL helpers encode catch-all values keeping `/` (`routeUrl('/files/:path{.+}', …)`). SvelteKit `resolve()` throws for params with leading/trailing `/`.
 
 **Void gap:** missing:
-- optional segments (5/7);
-- zero-length or optional catch-all (4/7);
-- param matchers that take part in matching (4/7);
-- a filename escape syntax (3/7).
+- optional segments;
+- zero-length or optional catch-all;
+- param matchers that take part in matching;
+- a filename escape syntax (React Router, TanStack, SvelteKit; Next.js only for a leading `_`).
 
 Design note: optional segments double the route patterns that the eager client manifest and `routeUrl` types carry. Matchers must run identically in the client regex matcher (`pages/manifest.ts`) and in Hono.
 
@@ -200,9 +200,9 @@ Design note: optional segments double the route patterns that the eager client m
 - Four frameworks offer a deep-linkable modal pattern: Next.js (file-convention interception), React Router and TanStack (masking), and SvelteKit (shallow). They differ on reload: Next.js shows the full page, TanStack keeps the mask by default, React Router/SvelteKit land on the real URL. Void's shallow visits only change the current page's query or hash, so a modal that needs a different path still needs a client-only modal plus manual `history.pushState`.
 
 **Void gap:** missing:
-- intercepting or masked modal routes, and shallow visits that change the path (4/7);
+- intercepting or masked modal routes, and shallow visits that change the path;
 - history `state` on those visits (SvelteKit `goto(..., { state })`);
-- parallel routes / named outlets (Next.js stable; Nuxt named views: 2/7).
+- parallel routes / named outlets (Next.js stable; Nuxt named views).
 
 ### Link component
 
@@ -241,11 +241,11 @@ Void click handling (`pages/link.ts`, `pages/adapter-helpers.ts`): modified clic
 - Void has the richest per-link prefetch control: a trigger array plus a per-link SWR TTL. It lacks link-level history `state`, masking, relative-path support under `typedRoutes`, and object destinations on `Link` itself.
 
 **Void gap:** partial. Missing:
-- link `state` (5/7);
-- a documented custom-link builder (3/7);
-- object destinations / `RouteDestination` on `Link.href` (Next.js, React Router, TanStack, Nuxt: 4/7);
-- relative links under `typedRoutes` (3/7);
-- `mask` (2/7).
+- link `state`;
+- a documented custom-link builder;
+- object destinations / `RouteDestination` on `Link.href` (Next.js, React Router, TanStack, Nuxt);
+- relative links under `typedRoutes`;
+- `mask`.
 
 ### Programmatic navigation
 
@@ -266,7 +266,7 @@ Void click handling (`pages/link.ts`, `pages/adapter-helpers.ts`): modified clic
 - **Back/forward refetches** the page JSON unless a prefetch entry is still usable, `clientProps` answers, or the visit is a shallow query/hash entry of the page on screen. There is no history-entry cache. An internal `cacheVisitedPageData` option (SWR reuse of visited pages) and a React `navigationFallback` exist in `navigation-engine.ts` / `react/src/runtime/pages-client.ts`, but `generateClientEntry` never passes them, so users cannot enable them.
 
 **Void gap:** partial. Missing:
-- `state` (5/7);
+- `state`;
 - `back`/`forward`/`canGoBack` helpers (Next.js, TanStack, Nuxt);
 - relative `from` resolution;
 - a history-entry / visited-page cache for back/forward (latent internal option). `matchPage()` now matches a URL without loading it.
@@ -292,9 +292,9 @@ Void click handling (`pages/link.ts`, `pages/adapter-helpers.ts`): modified clic
 - Server middleware acting as the guard is consistent for SSR responses. It is **bypassed** by the prefetch cache (TTL up to `cacheFor`), by static output, and by a `clientProps` hit, so auth-sensitive pages must also check in loaders. After sign-in or sign-out, this tab flushes the prefetch cache and other tabs reload (`pages/session-change.ts`).
 
 **Void gap:** partial. Confirm-leave now covers links, programmatic visits, Back/Forward and tab close. Missing:
-- the destination in the leave check (5/7);
-- before/after-navigate hooks or router events (6/7);
-- client route guards (4/7).
+- the destination in the leave check;
+- before/after-navigate hooks or router events;
+- client route guards.
 
 Design note: the hooks must exist in all four adapters. A framework-agnostic event API on the core router (`router.on('before'|'after', fn)`) plus adapter wrappers fits the existing `void/pages-client` layering.
 
@@ -319,9 +319,9 @@ Design note: the hooks must exist in all four adapters. A framework-agnostic eve
 - Void prefetch does not run in a speculative lane. A prefetched redirect becomes a `null` entry, which makes the later click do a full load. TanStack explicitly never promotes preload `beforeLoad` results.
 
 **Void gap:** partial. Missing:
-- a code-only prefetch mode (5/7);
+- a code-only prefetch mode;
 - targeted invalidation of prefetched entries on mutation;
-- Speculation Rules (2/7, both [exp]).
+- Speculation Rules ([exp] in Nuxt and Astro).
 
 ### Search params
 
@@ -341,9 +341,9 @@ Design note: the hooks must exist in all four adapters. A framework-agnostic eve
 - Void's server-side Standard Schema validation types `routeUrl()`, `router.visit()` and `c.redirect()` when the page exports `query`. `usePageQuery()` returns that validated output when `exposeQuery` is set. `useRouter().query` and `Link data` stay untyped, and a failed page query is still a JSON 400.
 
 **Void gap:** partial:
-- a dedicated setter helper (3/7). `visit()` already accepts a query updater and `queryDefaults`;
-- URL-state changes that skip or partially run the loader without an explicit shallow visit (4/7: React Router, TanStack, SvelteKit, Next.js);
-- TanStack's remaining search model: `useRouter().query` and `Link data` typed from the schema, a rendered error page instead of JSON 400, parent inheritance, and retain/strip (TanStack only, 1/7).
+- a dedicated setter helper. `visit()` already accepts a query updater and `queryDefaults`;
+- URL-state changes that skip or partially run the loader without an explicit shallow visit (React Router, TanStack, SvelteKit, Next.js);
+- TanStack's remaining search model: `useRouter().query` and `Link data` typed from the schema, a rendered error page instead of JSON 400, parent inheritance, and retain/strip (TanStack only).
 
 ### Typed links and route params (summary; detail in Area 8)
 
@@ -358,7 +358,7 @@ Design note: the hooks must exist in all four adapters. A framework-agnostic eve
 | **SolidStart** | No | Manual generic | — |
 | **Astro** | No | Static routes via `InferGetStaticParamsType` | Inference |
 
-**Void gap:** partial. Missing: param types inferred from the component file (React Router, TanStack, Nuxt 5, SvelteKit: 4/7), and a loader `c.req.param()` that does not need a cast. `useParams<'/users/:id'>()` already types the names when the pattern is passed. Void's string-level `href` checking under `typedRoutes` is on par with Next.js and Nuxt and ahead of React Router, SvelteKit, Solid and Astro.
+**Void gap:** partial. Missing: param types inferred from the component file (React Router, TanStack, Nuxt 5, SvelteKit), and a loader `c.req.param()` that does not need a cast. `useParams<'/users/:id'>()` already types the names when the pattern is passed. Void's string-level `href` checking under `typedRoutes` is on par with Next.js and Nuxt and ahead of React Router, SvelteKit, Solid and Astro.
 
 ### Scroll restoration, focus management and route announcements
 
@@ -374,9 +374,9 @@ Design note: the hooks must exist in all four adapters. A framework-agnostic eve
 | **Astro** | ClientRouter swap | "Restored if necessary" | — | — | override in `astro:after-swap` | — | **Built in** (ClientRouter announcer: title → h1 → path); `saveFocus` for persisted elements |
 
 **Void gap:** partial. Missing:
-- a route announcer and focus management (4/7);
-- a custom restoration key (3/7);
-- element/container restoration (TanStack, 1/7; SvelteKit snapshots are generic);
+- a route announcer and focus management;
+- a custom restoration key;
+- element/container restoration (TanStack; SvelteKit snapshots are generic);
 - a scroll-behavior option (Next.js, TanStack, Nuxt).
 
 Void's reload restoration and fragment-entry handling are on par with React Router and TanStack.
@@ -399,8 +399,8 @@ Void's reload restoration and fragment-entry handling are on par with React Rout
 - For React, Next.js and React Router moved to React's `<ViewTransition>`. Void's React adapter uses the DOM API directly, and how it composes with React `<ViewTransition>` is not documented.
 
 **Void gap:** partial. Missing:
-- transition types/direction (4/7);
-- built-in reduced-motion handling (2/7);
+- transition types/direction;
+- built-in reduced-motion handling;
 - element persistence across navigation (Astro);
 - documented React `<ViewTransition>` interop.
 
@@ -418,7 +418,7 @@ Void's reload restoration and fragment-entry handling are on par with React Rout
 | **Astro** | Per island/page; CSS chunks | n/a (MPA) | — |
 
 **Void gap:** partial. Missing:
-- lazy route discovery or server-side route resolution (2/7). This matters because Void's manifest grows linearly with page count and regex matching is linear in dynamic routes.
+- lazy route discovery or server-side route resolution. This matters because Void's manifest grows linearly with page count and regex matching is linear in dynamic routes.
 - a single-bundle option for Capacitor/HTTP/1 targets (SvelteKit). Void already supports `capacitor:` URLs.
 
 ### Base path, trailing slash, case sensitivity, URL rewriting and history modes
@@ -426,7 +426,7 @@ Void's reload restoration and fragment-entry handling are on par with React Rout
 | Framework | Base path | Trailing slash | Case sensitivity | Client-side URL rewrite | Hash / memory history |
 |---|---|---|---|---|---|
 | **Void** | **None** (`RoutingConfig` has no base; Vite `base` only affects assets) | `routing.trailingSlash` (`false` default). `true` canonicalizes Pages URLs to a trailing slash, redirects the other form, and prerenders `posts/index.html` instead of `posts.html`. API routes are unchanged. Generated route types follow the setting (`docs/reference/config.md`, `docs/guide/ssg.md`). No per-route override and no `preserve`/`ignore` mode. | Case-sensitive (Hono; regex without `i`); not configurable | **Partial.** The client router applies `routing.rewrites` the same way the server does, so `<Link href="/docs">` prefetches and renders `/en/docs` while the address bar keeps `/docs` (`docs/guide/edge/rewrites.md#client-navigation`). Middleware rewrites, `routing.fallbacks` and `_redirects` still run only on the server | None (Pages need a server or static JSON) |
-| **Next.js** | `basePath` (build time; prefixes Link/router/config rules) + `assetPrefix` | `trailingSlash` config + `skipTrailingSlashRedirect` | (unverified) | Config rewrites (server) | — |
+| **Next.js** | `basePath` (build time; prefixes Link/router/config rules) + `assetPrefix` | `trailingSlash` config + `skipTrailingSlashRedirect` | (unverified) | Config `rewrites` also apply to `Link` navigation (`next-config-js/rewrites.mdx`) | — |
 | **React Router** | `basename` | No policy option | `NavLink caseSensitive` only | — | Not in framework mode inventory |
 | **TanStack Start** | `basepath` (implemented as a rewrite) | `trailingSlash: 'always' \| 'never' \| 'preserve'` | `caseSensitive` (default false) | `rewrite: { input, output }`, `composeRewrites` (applies on the server too) | Browser/hash/memory/server history |
 | **Nuxt** | `app.baseURL` ([N5] fixed at build; runtime `NUXT_APP_BASE_URL` needs `experimental.runtimeBaseURL`), `cdnURL` | Partial: vue-router `strict`; NuxtLink `trailingSlash: 'append' \| 'remove'` | `router.options.sensitive` [N5 default true] | — | `hashMode` (SPA) |
@@ -435,10 +435,10 @@ Void's reload restoration and fragment-entry handling are on par with React Rout
 | **Astro** | `base` (manual prefixing of links) | `trailingSlash: 'ignore' \| 'always' \| 'never'`; `build.format` | (unverified) | — (server `Astro.rewrite`) | n/a |
 
 **Void gap:** missing:
-- base path (7/7, table stakes);
-- client-side application of middleware rewrites and `routing.fallbacks` (3/7). `routing.rewrites` already apply in the client router;
-- hash/memory routing (4/7);
-- a case-sensitivity option (2/7).
+- base path;
+- client-side application of middleware rewrites and `routing.fallbacks`. `routing.rewrites` already apply in the client router;
+- hash/memory routing;
+- a case-sensitivity option.
 
 Design note: a base path touches `Link` href rendering and active matching, `routeUrl`/typed routes, the prefetch and static JSON paths (`/_void/pages/…`), Hono route registration, redirects/rewrites config and `_redirects` output.
 
@@ -456,5 +456,5 @@ Design note: a base path touches `Link` href rendering and active matching, `rou
 | **Astro** | `RouteData` (integrations) | `Astro.routePattern`, `Astro.originPathname` |
 
 **Void gap:** partial:
-- matched layout chain (4/7). Route `id`, `pattern` and `params` are now on `useRouter().page`;
-- static route metadata readable by layouts (4/7).
+- matched layout chain. Route `id`, `pattern` and `params` are now on `useRouter().page`;
+- static route metadata readable by layouts.

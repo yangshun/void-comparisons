@@ -13,6 +13,7 @@ Requirements: Python 3.10+, `pandoc` 3.x on the `PATH`, and the Python package `
 | File | What it does |
 |---|---|
 | `build.py` | Converts each Markdown file with pandoc, adds the page features (gap explorer, legends, marker badges, "Void gap" alerts, navigation) and fills `template.html` |
+| `gaps.py` | Reads the gap lists, counts who has each capability, and stops the build when a row can't be read or a count written elsewhere disagrees |
 | `inventory_view.py` | Turns the framework inventories into a facts card plus collapsible capability rows |
 | `template.html` | The page shell: styles, layout and the page's JavaScript |
 

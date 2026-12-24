@@ -2,7 +2,7 @@
 
 **Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
-**Markers:** [N5] new or changed in Nuxt 5
+**Markers:** [exp] experimental, unstable or canary · [N5] new or changed in Nuxt 5
 
 **Paths:** Void file paths are in the `voidzero-dev/void` repo. Short paths such as `pages/scan.ts` are under `packages/void/src/`; paths that start with a package name, such as `react/src/…`, are under `packages/`.
 
@@ -16,23 +16,23 @@ One generated map types links, redirects, server calls and forms. No other frame
 
 ## Most important gaps
 
-1. **Typing loader data takes three manual steps.** Each page exports a type, imports it and annotates its props. All seven others need less.
-2. **Route params aren't inferred from the page's file.** Components have to name the route pattern, and loaders need a cast. Four others infer them.
-3. **No type-check command of its own.** New starters include `vp check`, but existing apps have to set up a checker themselves. Four others integrate one.
+1. **Typing loader data takes three manual steps.** Each page exports a type, imports it and annotates its props. All seven others need less. <!-- gap 08: Loader→component typing needs export + import + annotate -->
+2. **Route params aren't inferred from the page's file.** Components have to name the route pattern, and loaders need a cast. Four others infer them. <!-- gap 08: Param types not inferred from the component file; `c.req.param()` needs a cast -->
+3. **No type-check command of its own.** New starters include `vp check`, but existing apps have to set up a checker themselves. Four others integrate one. <!-- gap 08: Integrated type-check / editor support -->
 
 ## Gap list
 
-| Gap in Void | Who has it (mechanism, briefly) | Prevalence | Notes for design (constraints, dependencies, adapter impact) |
-|---|---|---|---|
-| Loader→component typing needs export + import + annotate | No annotation: Next.js, TanStack, Nuxt, SvelteKit (language tools), SolidStart, Astro. One generated import: React Router (`./+types`). | Table stakes (7) | A generated per-page sibling type (React Router-style `rootDirs`) works for all 4 adapters. A Svelte/Vue language-tool injection would be adapter-specific. |
-| Param types not inferred from the component file; `c.req.param()` needs a cast | React Router (`+types`), TanStack (inferred), Nuxt 5 (`useRoute()` in a page), SvelteKit (`$types` + matcher types) | Common (4) | `useParams<'/users/:id'>()` and `PageParams<'/posts/:slug'>` shipped. `useRouter().page` / `matchPage()` expose pattern and params. Remaining: infer the pattern from the file, and a path-generic `CloudContext` so loaders don't cast. `getPrerenderPaths` is checked only when its return type is annotated. Next.js also requires a route literal. |
-| Integrated type-check / editor support | Next.js (TS plugin + `tsc` in build), Nuxt (`nuxt typecheck`, `typeCheck: 'build' \| 'dev'`), SvelteKit (`svelte-check` + zero-config injection), Astro (`astro check`, language server) | Common (4) | Needs per-adapter dispatch (`tsc` / `vue-tsc` / `svelte-check`). Overlaps area 14. |
-| Import-and-call typed RPC | TanStack (`createServerFn` + validator), Astro (Actions), Next.js (Server Actions), SolidStart (`"use server"`); SvelteKit remote functions [experimental]; React Router RSC [unstable] | Common (4 stable) | Cross-area (4/6). Void's typed fetch already covers HTTP routes. RPC needs a compiler transform and an endpoint convention for each adapter. |
-| Typed and validated client search params | TanStack (`validateSearch`, input/output types, parent inheritance, `retainSearchParams` / `stripSearchParams`) | Differentiator (1) | Partly done: `export const query` types `routeUrl` / `visit` / `redirect`, `queryDefaults` and a visit query updater exist, and `exposeQuery` puts the validated output on `usePageQuery()`. Still open: type `useRouter().query` and `Link data`, render a bad query as a page instead of JSON 400, and inherit / retain / strip. TanStack is JSON-first; Void stringifies non-scalars into the URL. |
-| Per-chain inferred middleware context | TanStack (inferred `next({ context })`), React Router (`createContext<T>` keys; throws when unset) | Differentiator (2) | `defineHandler(mw…, handler)` could thread context types. Dropping the `[key: string]: unknown` index signature on `CloudContextVariables` would at least make typos errors (a breaking change). |
-| Typed error payloads | Astro (`ActionError` codes, `isInputError().fields`), SvelteKit (`App.Error`) | Differentiator (2) | `useForm` errors are already typed; extend this to `FetchError<E>` per route. |
-| Typed relative links | TanStack (`from` + `.`/`..`) | Differentiator (1) | Void rejects relative strings on purpose; low priority. |
-| Typing external APIs / augmenting the route map | Nuxt (`createUseFetch({ routes })`, `ServerRoutes` augmentation) | Differentiator (1) | — |
+| Gap in Void | Who has it (mechanism, briefly) | Notes for design (constraints, dependencies, adapter impact) |
+| --- | --- | --- |
+| Loader→component typing needs export + import + annotate | Next.js (no annotation); React Router (one generated import, `./+types`); TanStack Start (no annotation); Nuxt (no annotation); SvelteKit (no annotation, through language tools); SolidStart (no annotation); Astro (no annotation) | A generated per-page sibling type (React Router-style `rootDirs`) works for all 4 adapters. A Svelte/Vue language-tool injection would be adapter-specific. |
+| Param types not inferred from the component file; `c.req.param()` needs a cast | React Router (`+types`); TanStack Start (inferred); Nuxt ([N5] `useRoute()` in a page); SvelteKit (`$types` + matcher types) | `useParams<'/users/:id'>()` and `PageParams<'/posts/:slug'>` shipped. `useRouter().page` / `matchPage()` expose pattern and params. Remaining: infer the pattern from the file, and a path-generic `CloudContext` so loaders don't cast. `getPrerenderPaths` is checked only when its return type is annotated. Next.js also requires a route literal. |
+| Integrated type-check / editor support | Next.js (TS plugin + `tsc` in build); Nuxt (`nuxt typecheck`, `typeCheck: 'build' \| 'dev'`); SvelteKit (`svelte-check` + zero-config injection); Astro (`astro check`, language server) | Needs per-adapter dispatch (`tsc` / `vue-tsc` / `svelte-check`). Overlaps area 14. |
+| Import-and-call typed RPC | Same as [RPC server functions](04-mutations.md) | Cross-area (4/6). Void's typed fetch already covers HTTP routes. RPC needs a compiler transform and an endpoint convention for each adapter. |
+| Typed and validated client search params | TanStack Start (`validateSearch`, input/output types, parent inheritance, `retainSearchParams` / `stripSearchParams`) | Partly done: `export const query` types `routeUrl` / `visit` / `redirect`, `queryDefaults` and a visit query updater exist, and `exposeQuery` puts the validated output on `usePageQuery()`. Still open: type `useRouter().query` and `Link data`, render a bad query as a page instead of JSON 400, and inherit / retain / strip. TanStack is JSON-first; Void stringifies non-scalars into the URL. |
+| Per-chain inferred middleware context | React Router (`createContext<T>` keys; throws when unset); TanStack Start (inferred `next({ context })`) | `defineHandler(mw…, handler)` could thread context types. Dropping the `[key: string]: unknown` index signature on `CloudContextVariables` would at least make typos errors (a breaking change). |
+| Typed error payloads | SvelteKit (`App.Error`); Astro (`ActionError` codes, `isInputError().fields`) | `useForm` errors are already typed; extend this to `FetchError<E>` per route. |
+| Typed relative links | TanStack Start (`from` + `.`/`..`) | Void rejects relative strings on purpose; low priority. |
+| Typing external APIs / augmenting the route map | Nuxt (`createUseFetch({ routes })`, `ServerRoutes` augmentation) | — |
 
 ## Where Void is ahead
 

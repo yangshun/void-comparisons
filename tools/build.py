@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gaps import Gaps  # noqa: E402
 from inventory_view import inventory_view  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -59,6 +60,8 @@ PREV_CLASS = {"Table stakes": "ts", "Common": "cm", "Differentiator": "df"}
 
 MARKER_INFO = {
     "[exp]": ("exp", "exp", "experimental, unstable or canary"),
+    "[opt-in]": ("opt", "opt-in", "needs setup by the app"),
+    "[partial]": ("part", "partial", "covers only part of it; not counted"),
     "[CC]": ("cc", "CC", "Next.js with Cache Components on"),
     "[prev]": ("prev", "prev", "Next.js pre-16 caching model"),
     "[N5]": ("n5", "N5", "new or changed in Nuxt 5"),
@@ -247,13 +250,32 @@ def gap_rows(md: str):
     return rows
 
 
+def unlisted_markers(md: str):
+    """Markers used on an area page but missing from its Markers line."""
+    body, legend = split_legend(md)
+    listed = dict(legend).get("Markers", "")
+    return sorted({t for t in MARKER_RE.findall(re.sub(r"`[^`]*`", "", body)) if t not in listed})
+
+
+# ---------- count the gap lists and check every count typed elsewhere ----------
+area_md = {fname[:2]: (ROOT / "areas" / f"{fname}.md").read_text() for fname, _, _ in AREAS}
+gaps = Gaps(area_md)
+for num, md in area_md.items():
+    gaps.check_area(num, md)
+    area_md[num] = gaps.expand(num, md)
+    for tok in unlisted_markers(area_md[num]):
+        gaps.errors.append(f"area {num}: {tok} is used on the page but missing from its **Markers:** line")
+summary_md = {name: gaps.check_counts(name, (ROOT / name).read_text()) for name in ("overview.md", "bugs.md", "quick-wins.md")}
+if gaps.errors:
+    sys.exit("Nothing was built. Fix these first:\n  " + "\n  ".join(gaps.errors))
+
 views = {}      # slug -> html
 nav_areas = []
 all_gaps = []
 area_counts = []
 
 for fname, slug, name in AREAS:
-    md = (ROOT / "areas" / f"{fname}.md").read_text()
+    md = area_md[fname[:2]]
     md_body, legend_rows = split_legend(md)
     body = post(pandoc(md_body, slug))
     if legend_rows:
@@ -262,7 +284,7 @@ for fname, slug, name in AREAS:
     toc = h2_toc(body)
     toc_html = "".join(f'<li><button type="button" class="jump" data-target="{i}">{html.escape(t)}</button></li>' for i, t in toc)
     num = int(fname[:2])
-    rows = gap_rows(md)  # gap table is parsed from the full file
+    rows = gap_rows(md)
     for r in rows:
         r["area"] = slug
         r["areaName"] = name
@@ -281,8 +303,7 @@ for slug, name in SOURCES:
     views[f"src-{slug}"] = inventory_view(slug, body)
 
 # ---------- overview ----------
-overview_md = (ROOT / "overview.md").read_text()
-overview_md = re.sub(r"^# .*?\n", "", overview_md, count=1)             # title rendered by the page header
+overview_md = re.sub(r"^# .*?\n", "", summary_md["overview.md"], count=1)             # title rendered by the page header
 overview = post(pandoc(overview_md, "overview"))
 
 grid = [f'<section class="area-grid-wrap" aria-labelledby="areas-h"><h2 id="areas-h">The {len(AREAS)} areas</h2>'
@@ -311,8 +332,8 @@ HERO = ('<header class="hero">'
         '</header>')
 ov_toc = "".join(f'<li><button type="button" class="jump" data-target="{i}">{html.escape(t)}</button></li>' for i, t in h2_toc(overview))
 ov_nav = f'<nav class="onpage" aria-label="Sections on this page"><ul>{ov_toc}</ul></nav>'
-views["bugs"] = f'<article class="doc">{post(pandoc((ROOT / "bugs.md").read_text(), "bugs"))}</article>'
-views["quick-wins"] = f'<article class="doc">{post(pandoc((ROOT / "quick-wins.md").read_text(), "quick-wins"))}</article>'
+views["bugs"] = f'<article class="doc">{post(pandoc(summary_md["bugs.md"], "bugs"))}</article>'
+views["quick-wins"] = f'<article class="doc">{post(pandoc(summary_md["quick-wins.md"], "quick-wins"))}</article>'
 views["overview"] = HERO + f'<article class="doc doc-overview">{overview}</article>'
 
 # ---------- nav ----------
