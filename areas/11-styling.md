@@ -10,9 +10,14 @@
 
 ## At a glance
 
-- **CSS delivery is solid.** Regular pages link only their own CSS (entry + layout chain + page, plus CSS for lazy components the server render actually loaded). Dev SSR inlines CSS as nonce'd `<style>` tags, so there is no FOUC in any of the 4 adapters.
-- **Missing:** production critical-CSS inlining (Nuxt, SvelteKit and Astro have it stable), CSS-in-JS SSR hooks, and documentation for Tailwind and preprocessors.
-- **Island and Markdown pages share one production stylesheet**, so they don't get per-page CSS the way regular pages do.
+Regular pages load only the CSS they use, and development shows no flash of unstyled content.
+
+**Exception:** island and Markdown pages share one stylesheet instead of getting their own.
+
+## Most important gaps
+
+1. **No docs or setup for Tailwind and preprocessors.** They probably work through Vite, but Void doesn't say how to set them up. All seven others do.
+2. **No inlined CSS in production.** The first view has to wait for a separate stylesheet request. Nuxt, SvelteKit and Astro can avoid it.
 
 ## Gap list
 

@@ -8,21 +8,16 @@
 
 ## At a glance
 
-- **Void's server layer is Hono.** Every route handler, page loader, action, `head()` and middleware gets a Hono `Context`, so any `hono/*` or `@hono/*` middleware/helper (cors, csrf, bearer-auth, etag, cache, cookie, streaming, rate limiters) works without an adapter. `void/html` and `void/jsx` cover templates and JSX without installing `hono`; a direct `hono/*` import still needs that dependency. `compress()` is a no-op on Cloudflare and compresses on Node, Bun and Deno. App CORS middleware answers preflights in dev and preview unless Vite's `server.cors` answers first. None of the other seven has a third-party middleware ecosystem that plugs in this directly (Astro 7 comes closest with `astro/hono` inside `src/fetch.ts`).
-- **Endpoints are ergonomic.** `routes/` uses per-method exports and converts plain return values (object→JSON, string→HTML, null→204). `defineHandler.withValidator({ body, query, params })` takes any Standard Schema validator and feeds the typed `fetch` client. `.dev`/`.prod` suffixes limit a route to one environment. Only Nuxt 5 has comparable endpoint-level validation with client type flow.
-- **SSE is best in class.** `void/sse` provides `eventStream` (keepalive, Last-Event-ID, closed-stream errors) and `void/sse/client` provides typed `connectEventStream`. No other framework ships first-party SSE helpers.
-- **Middleware is global, per-directory for `routes/`, plus per-route.** Global middleware comes from numerically ordered files. A `_middleware` file under `routes/` wraps that directory's handlers, and global middleware can export `paths` (`docs/guide/server-routing.md`). A `_middleware` file under `pages/` never protects a page, and Void warns about it. Per-route middleware is `defineHandler(mw…, handler)`, and it also wraps page loaders/actions *and the rendered page*. Server middleware runs on every client navigation, because each one is a server request. Void lacks client-side middleware (React Router, TanStack Start, Nuxt) and per-chain inferred context types (TanStack Start, React Router).
-- **Biggest gaps:**
-  1. **Server-only code isn't enforced at build time.** Nothing stops a client import of a `.server.ts` page companion, and there is no `server-only` marker. 6/7 others enforce this.
-  2. **No user-owned server entry.** User middleware always runs after Void's redirect, header and auth stages, and the Worker `fetch` can't be wrapped. 6/7 others offer an entry.
-  3. **No public request-scoped getter.** Deep code has no `getRequestEvent()`- or `cookies()`-style access to the request (5/7 have one). `requestLocal()` keeps a value for one request, but it is not a request or cookie getter. Cookies are only mentioned in the D1 docs and are available through `hono/cookie`; 7/7 others document a cookie API.
-- **Portable `waitUntil()`.** `waitUntil()` from `void` works on Cloudflare and on Node, Bun and Deno (`docs/guide/server-routing.md#background-work`). On Node, Bun and Deno, work still running when the process exits is lost.
-- **HTTP-method gaps:**
-  - An unexported method returns 404, not 405.
-  - `OPTIONS`/`Allow` is not auto-generated.
-  - An explicit `HEAD` export fails the build.
-  - The "catch-all method" mechanism (a `default` export) is undocumented.
-- **Env leak protection is ahead of most.** Reading a server key from `void/env` in client code fails the client build *per key*, and `env.ts` is schema-validated.
+Void's server layer is Hono, so Hono middleware works in routes, pages and actions without an adapter.
+
+**Ahead:** server-sent events are built in, and plain endpoints get schema validation that also types the client.
+
+## Most important gaps
+
+1. **Server-only code can reach the browser.** Importing a value from a `.server.ts` file into a component ships that code to visitors, with no build error. Six others block this.
+2. **Apps can't own the server entry.** Custom middleware always runs after Void's redirect, header and auth steps. Six others allow it.
+3. **No documented cookie helpers.** Hono's helpers work, but they don't come with secure defaults. All seven others document their own.
+4. **Deep code can't read the current request.** It has to be passed down by hand. Five others have a helper for this.
 
 ## Gap list
 
@@ -262,5 +257,10 @@
 | **SvelteKit** | none (Vite dev only) | none (`handleFetch` rewrites server-side `fetch`) | — | `csrf.trustedOrigins` |
 | **SolidStart** | Recipe (middleware) | none | — | — |
 | **Astro** | none | none | — | `security.checkOrigin`, `allowedDomains`, CSP, body-size limits |
+
+**Behavioral differences that matter:**
+- `void/html` and `void/jsx` cover templates and JSX without installing `hono`. A direct `hono/*` import still needs that dependency.
+- `compress()` does nothing on Cloudflare and compresses on Node, Bun and Deno.
+- App CORS middleware answers preflights in dev and preview unless Vite's `server.cors` answers first.
 
 **Void gap:** external proxying only (Differentiator: Next.js, Nuxt). Void is ahead on CORS and basic auth through Hono.

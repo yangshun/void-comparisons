@@ -8,20 +8,15 @@
 
 ## At a glance
 
-- **The dev loop is strong where it matters for an edge-first framework.** The app runs in **workerd** via `@cloudflare/vite-plugin`, with persisted local D1/KV/R2 and an optional remote-bindings mode. That is on par with or ahead of the others: React Router, TanStack, SolidStart and Astro also run workerd for Cloudflare; Next.js is Node-only; SvelteKit only emulates bindings.
-- **Server-code edits** take effect on the next request without a restart, but nothing refreshes the page's data automatically. React Router's Hot Data Revalidation and Next.js's Server Component refresh do.
-- **Error overlay exists but is undocumented and server-only.** The default 500 document is the fallback screen, which in development shows the message and stack. The overlay still injects into a custom `public/500.html`, with the `cause` chain and stack frames linked via `vscode://` (src). Client runtime errors go to `reportError()` with `pageErrorId`; compile errors use Vite's overlay.
-- **Biggest gaps:**
-  - No in-browser devtools or route/cache inspector (5/7 have one).
-  - No server error-reporting hook (4/7, +2 partial).
-  - No instrumentation/OpenTelemetry (3/7).
-  - No MCP server (4/7). The docs site publishes `llms.txt`.
-  - No web-vitals helper (1/7), bundle analyzer (2/7) or configurable logger (1/7).
-- **Clearly ahead in two places:**
-  - **Generators.** `void gen model|route|middleware|ssr|migration|cron|queue`; no other framework documents in-project generators (Nuxt `nuxt add` is unverified).
-  - **Agent onboarding.** Bundled version-matched docs, a managed `AGENTS.md` section, and two skills auto-linked into 18 detected agents' skill dirs. Only Next.js is comparable; it adds a built-in app-aware MCP endpoint, which Void lacks.
-- **Type generation is on par** (`void prepare`, automatic in dev/build). New Vite+ starters have `vp check`, which formats, lints and typechecks. There is still no `void check` CLI (Nuxt, SvelteKit, Astro have a typecheck wrapper).
-- **Observability is platform-shaped.** It consists of a structured JSON logger (`void/log`) plus `void project logs/requests`. `void project analytics` reports page views on a Void platform, or zone analytics on direct Cloudflare. There are no framework hooks, so third-party APM/Sentry integrations have nowhere to attach (Next.js, React Router, SvelteKit, Nuxt all have one).
+Local development runs in the real Cloudflare Workers runtime by default, with local databases and storage that persist between runs.
+
+**Ahead:** generators for models, routes and jobs, and a setup for AI coding agents that only Next.js matches.
+
+## Most important gaps
+
+1. **No in-browser devtools.** There is no panel for inspecting routes, page data or the cache. Five others have one.
+2. **No hooks for error reporting or tracing.** Tools such as Sentry and OpenTelemetry have nothing to plug into. Four others have a server error hook, and three support tracing.
+3. **No MCP server.** Coding agents get docs and skills, but can't ask the running app about its errors or routes. Four others have an MCP server.
 
 ## Gap list
 
@@ -248,7 +243,7 @@ Design notes:
 
 | Framework | App logger | Levels / sinks | Dev logging aids | Production log access |
 |---|---|---|---|---|
-| **Void** | `void/log` `logger.error\|warn\|info(message, fields?)`, `logger.child(fields)` → **one JSON line** `{ msg, …fields }` via `console.*`. Errors serialized with `name/message/stack/cause` and cycle-safe; functions and `__proto__` keys dropped. | No `debug` level; no level threshold, sink, transport or redaction config | None (no request/fetch logging, no browser↔terminal forwarding) | `void project logs [--level --filter --range --deployment]` (Cloudflare: live tail only; Void platform: up to 7 days), `void project requests [--status --range]` (Void platform only; no paths) |
+| **Void** | `void/log` `logger.error\|warn\|info(message, fields?)`, `logger.child(fields)` → **one JSON line** `{ msg, …fields }` via `console.*`. Errors serialized with `name/message/stack/cause` and cycle-safe; functions and `__proto__` keys dropped. | No `debug` level; no level threshold, sink, transport or redaction config | None (no request/fetch logging, no browser↔terminal forwarding) | `void project logs [--level --filter --range --deployment]` (Cloudflare: live tail only; Void platform: up to 7 days), `void project requests [--status --range]` (Void platform only; no paths), `void project analytics` (page views on a Void platform, zone analytics on direct Cloudflare) |
 | **Next.js** | — | — | **`logging`**: `fetches`, `serverFunctions`, `incomingRequests`, **`browserToTerminal`** (`'warn'` default \| `'error'` \| `true` \| `false`) or `logging: false` | Host |
 | **React Router** | — | — | — | Host |
 | **TanStack** | Patterns (logging middleware, server-fn timing, debug headers) | — | — | Partners (Sentry, New Relic) |

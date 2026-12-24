@@ -8,7 +8,13 @@
 
 ## At a glance
 
-- **Markdown is a Void strength.** Markdown pages work in all 4 adapters, with dual-theme highlighting, containers including `::: code-group`, a TOC, a `@void/md/pages` index and auto-prerendering. Image attributes can set `width` and `height` (`![Photo](/photo.png){width=640 height=360}`) so the page does not shift while the image loads. The gap is MDX-style server-rendered components (Markdown components must be hydrated islands) and the lack of a plugin hook.
+Markdown is a strength: pages work in all four UI libraries, with syntax highlighting, callouts, code tabs and a table of contents built in.
+
+## Most important gaps
+
+1. **Components in Markdown always ship JavaScript.** Even a static chart has to be a hydrated island. Five others can render it on the server only.
+2. **No Markdown plugins.** There is no way to add math, diagrams or custom syntax. Next.js and Astro allow it.
+3. **No checked content collections.** Frontmatter isn't validated against a schema. Astro and Nuxt can do this.
 
 ## Gap list
 
@@ -39,6 +45,7 @@
 
 **Behavioral differences that matter:**
 - Void Markdown is the most "batteries included" on the rendering side (VitePress-grade features with zero config) and the only one that works the same for 4 UI libraries. Astro is the closest.
+- Image attributes can set `width` and `height` (`![Photo](/photo.png){width=640 height=360}`), so the page does not shift while the image loads.
 - Void cannot server-render a component inside Markdown. In Next.js, Astro and SolidStart (MDX), SvelteKit (mdsvex) and Nuxt (MDC), a non-interactive component (a callout, a chart rendered to HTML) ships zero JS. In Void it must be a hydrated island.
 - There is no way to add a markdown-it plugin (math, mermaid, custom directives). Next.js and Astro allow remark/rehype plugins.
 

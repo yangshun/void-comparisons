@@ -49,6 +49,7 @@ Then update the affected area pages, `inventories/void.md` (its version, commit,
   - **Differentiator**: 1–2 have it.
 
   This is a count, not a priority. The area files mark experimental or canary features **[exp]**. A gap that only experimental features elsewhere fill is a weaker signal.
+- **Most important gaps.** Each area page names up to four gaps above its full list. That order is a judgment: how much the gap affects someone using Void first, then how many others have the capability.
 - **Checking.** Every claim that Void lacks something was checked against Void's source (`packages/`), not just its docs. The comparison step corrected the inventories where needed; each area file notes what changed.
 - **Unverified items.** A few third-party details could not be checked against docs and are marked as unverified in the area files. Most are options of Nuxt's official modules (`@nuxt/image`, `@nuxt/scripts`, sitemap and og-image).
 

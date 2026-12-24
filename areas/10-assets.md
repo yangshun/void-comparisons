@@ -8,10 +8,15 @@
 
 ## At a glance
 
-- **Void has no page asset optimization layer.** There is no image component or pipeline, no font optimization, and no third-party script loader. In that respect it matches React Router, TanStack Start and SolidStart. Next.js and Astro ship all three built in; Nuxt ships them as official modules. A route can transform uploads with the Cloudflare Images binding (`docs/guide/images.md`); that is not a page `<Image>` pipeline.
-- **Image optimization is the largest gap.** Next.js, Astro, Nuxt (`@nuxt/image`) and SvelteKit (`@sveltejs/enhanced-img`, build-time only) have it. Void's default runtime (Cloudflare Workers, no sharp) shapes the design: Astro's answer there is the Cloudflare Images binding (`cloudflare-binding`): at build time for prerendered pages (Sharp as fallback), at runtime for the rest.
-- **Fonts:** Next.js, Astro and Nuxt self-host fonts, subset them, compute metric-adjusted fallbacks and preload them. Void has nothing in this area.
-- **Third-party scripts:** only Next.js (`next/script` strategies) and Nuxt (`@nuxt/scripts` triggers and facades) have a loading-strategy API; Astro offers Partytown worker offloading. Void has `head.script` entries, which are SSR-only and not re-applied on client navigation. With `csp` set, those scripts get the request nonce.
+Void has no built-in image, font or third-party script optimization.
+
+**Main constraint:** Cloudflare Workers can't run the usual image library (sharp), so images need a build step or Cloudflare's own image service.
+
+## Most important gaps
+
+1. **No image optimization.** Images on a page are served as they are, with no resizing or format conversion. Next.js, Astro, Nuxt and SvelteKit have it.
+2. **No font optimization.** Fonts aren't self-hosted, trimmed or preloaded automatically. Next.js, Astro and Nuxt do this.
+3. **Little control over third-party scripts.** They load with plain `async` or `defer`, and a page's own scripts don't run when visitors reach it by client navigation. Next.js and Nuxt can delay them.
 
 ## Gap list
 

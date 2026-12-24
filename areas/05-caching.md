@@ -8,22 +8,18 @@
 
 ## At a glance
 
-- **Void has a real built-in page cache (ISR), but on Cloudflare only.** It is a two-level store: the per-colo Cache API (L1) plus KV (L2, global). The managed Void platform uses R2 and its edge, purged through a proxy. On `target: "node" | "bun" | "deno"` it is ignored. A build warning fires only when `routing.revalidate` is set (`packages/void/src/index.ts`). A literal page `revalidate` is ignored on Node, Bun and Deno with no extra warning. A non-literal now warns at scan time (`pages/scan.ts`). Next.js, Nuxt and Astro each have a server HTML cache that works on Node.
-- **Void's cache is the most privacy-conservative in the set, and that is its biggest strength.**
-  - Bypass: any `Cookie`, `Authorization`, `Cf-Access-Jwt-Assertion`, Void platform `Void-Access-*` identity header, `Range`, or `Accept: text/event-stream` / `text/markdown` request skips the cache (`packages/isr/src/core.ts` `shouldBypassIsr`).
-  - Refusal to store: any `Set-Cookie`, `Cache-Control: private|no-store|no-cache`, `Vary` other than `X-VoidPages`, or a CSP nonce. With `csp` set, pages render live (`usesCspNonce`).
-  - Eviction: a page that later turns private is removed from the cache.
-  - Query strings: excluded unless allowlisted. A request with unlisted params is served the cached page, or renders live *without storing*.
-  - Compare Astro's memory provider, which ignores `Cookie` for `Vary`.
-- **Invalidation is path-only.** `revalidate({ paths })` takes exact paths plus their query/rewrite variants; `{ all: true }` purges everything.
-  - No tags (Next.js `cacheTag`/`revalidateTag`/`updateTag`; Astro `cache.invalidate({ tags })`).
-  - No path patterns or subtrees (Next.js `revalidatePath(p, 'layout')`).
-  - On self-hosted Cloudflare a purge clears KV but only **the current colo's** edge copies.
-- **No data- or function-level cache at all.** Next.js has `use cache` with `cacheLife` profiles and `cacheTag`; Nuxt has Nitro `defineCachedFunction`. Void has Hono `cache()` per route, user-managed KV, and `requestLocal()` for a cache that lives for one request (`docs/guide/request-state.md`).
-- **TTL model is simpler than the leaders'.** One TTL per response. The sources, most specific first: `x-revalidate` header, page export, config pattern, global. There is no bound on how long stale content may be served: stale entries live until revalidated, purged or redeployed. Next.js has `stale`/`revalidate`/`expire` plus named profiles; Astro has `maxAge` + `swr` seconds.
-- **The client navigation cache is a prefetch cache only.** It is configurable `cacheFor` (default 30 s) with an SWR pair `[fresh, expire]`, which is good. Visited pages are not cached unless they arrived through a still-valid prefetch entry, a shallow visit of the page on screen, or `clientProps`. Next.js, TanStack, SolidStart, Nuxt and SvelteKit all reuse visited route data in some form.
-- **No draft/preview mode.** Next.js (`draftMode()`) and Nuxt (`usePreviewMode()`) have one in core; SvelteKit and Astro have one through their Vercel adapters.
-- **Where Void is ahead:** deploy-time prerender seeds the cache, cache keys are deployment- and host-scoped, HTML and page-JSON are separate cached variants, `x-isr-cache` reports HIT/STALE/MISS, `revalidate()` works from cron and queue handlers, and the safety rules above.
+Void has a built-in page cache with the strictest privacy rules of the eight, but it works only on Cloudflare.
+
+**Ahead:** requests with cookies or credentials skip the cache, private responses are never stored, and each deployment keeps its own entries.
+
+**Clearing the cache:** works by exact path or for the whole site, not by tag or path pattern.
+
+## Most important gaps
+
+1. **No page cache outside Cloudflare.** On Node, Bun and Deno, server-rendered pages are rendered again for every request. Three others cache them there.
+2. **No shared cache for data or function results.** Requests with cookies skip the page cache, so signed-in visitors always trigger the full work. Next.js and Nuxt have one, and two others have experimental versions that run only at build time.
+3. **Visited pages aren't kept in the browser.** Going Back or Forward usually fetches the data again. Five others can reuse it.
+4. **No limit on how old a cached page can get.** After a quiet spell, the next visitor can be served a very old page. Four others have a limit.
 
 ## Gap list
 
@@ -72,10 +68,11 @@
 | Astro | Pluggable provider (`cache: { provider }`): `memoryCache()` LRU in-process, or CDN providers [exp] | Any adapter; **on-demand pages and endpoints only**. Disabled in dev | Memory provider: URL with **sorted query**, tracking params removed (`exclude` defaults to `utm_*`, `fbclid`, `gclid`, …, `ref`; or `include`) + **a variant per `Vary` request header** | **`Cookie` is always ignored for Vary** (the author must opt out on personalized pages) | `Astro.cache.set(false)` | — | Stable since 7.0 (CDN providers exp) |
 
 **Behavioral differences that matter:**
-- Void decides cacheability from **request and response headers**. Next.js decides from **what the code reads**. Void's rule is safer by default but blunt: any analytics or consent cookie turns every request into a miss, and there is no cookie allowlist.
+- Void decides cacheability from **request and response headers** (`packages/isr/src/core.ts` `shouldBypassIsr`). Next.js decides from **what the code reads**. Void's rule is safer by default but blunt: any analytics or consent cookie turns every request into a miss, and there is no cookie allowlist.
 - Void's query handling ("unlisted → don't store") prevents both cache poisoning and unbounded fan-out. Nuxt 5 strips the query before the handler runs, so handlers can't read it. Astro keys on all non-tracking params.
 - Void caches `routes/` GET handlers whose URL matches a page pattern or `routing.revalidate` pattern, as well as pages. Astro caches on-demand endpoints too. Next.js caches route handlers as static/ISR.
 - The client-facing `Cache-Control` on ISR responses is `public, max-age=0, must-revalidate`. Pages have no ETag, so every browser revalidation downloads the full body.
+- On Node, Bun and Deno, a build warning fires only when `routing.revalidate` is set (`packages/void/src/index.ts`). A page's own literal `revalidate` is ignored with no warning; a non-literal one warns at scan time (`pages/scan.ts`).
 
 **Void gap:** partial.
 - No cache on Node/Bun/Deno targets.

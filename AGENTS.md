@@ -45,6 +45,9 @@ A successful build prints `wrote …/index.html (… MB), N gap rows`. Check the
 
 - Compare behavior, not API names, down to individual options. Cite a file for each claim: a docs path, or a Void source path. In area files, short Void paths like `pages/scan.ts` are under `packages/void/src/`.
 - Check every "Void lacks X" against Void's source (`packages/`), not only its docs.
+- Each area file opens with two short summaries, then `## Gap list`. Keep both in plain words, and leave out file paths, option names and version history unless the name is the point. Don't put a fact only there: its details and citation belong in the matching section below.
+  - `## At a glance`: about 60 words at most. One or two sentences with the verdict, then up to two short paragraphs with a bold label, such as `**Ahead:**`. No list of gaps.
+  - `## Most important gaps`: a numbered list of up to four gaps from the gap list, about 25 words each. Say what is missing, what it means for someone using Void, and how many of the other seven have it. Order them by how much they affect users, then by that count. When a gap closes or its count changes in the gap list, update it here too.
 - Prevalence counts how many of the other seven have the capability: Table stakes is 6–7, Common is 3–5, Differentiator is 1–2. It is a count, not a priority. Nothing in this repo is scored or graded.
 - In `bugs.md`, remove a bug's row once it's fixed.
 - The "Versions compared" tables in `overview.md` record the exact commit read for each framework. To update the analysis, diff each repo from its recorded commit (`overview.md` shows the command), re-check only the affected areas, then update those tables. On a Void sync, also update `inventories/void.md` (version, commit, and every claim the diff changes) and the Void row in `FACTS`, `DOCS` (`tools/inventory_view.py`) and `SOURCES` (`tools/build.py`). Do not rewrite the other inventories to match the area files.

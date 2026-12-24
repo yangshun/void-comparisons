@@ -10,14 +10,15 @@
 
 ## At a glance
 
-- **Model.** Void uses page actions: `action` or `actions = { name, default }` in the page's `.server.ts`, on `POST`/`PUT`/`PATCH`/`DELETE` of the page URL, with named actions addressed as `?name`. On the client, `useForm` + `Form`, `action()` and `Link method="post"` submit through the **router** as a page visit. After a successful default action, the server re-runs the page loader and returns fresh props **in the same response**. `definePageAction(..., { reload: false })` returns the action's value and skips the loader (`docs/guide/pages-routing/actions-and-forms.md`).
-- **Biggest gap: no progressive enhancement.** Void's `Form` cannot submit without JavaScript. React renders a function `action`; Vue, Svelte and Solid render `<form>` with no `action`/`method` and call `preventDefault()`. `withValidator` does accept urlencoded and multipart bodies, and rebuilds `a[b]` / `a[0]` / `a[]` keys. A hand-written native form posted before hydration or with JS off gets the page back with validation errors, and `form.errors` includes them once the page loads. Next.js, React Router, SvelteKit, SolidStart and Astro all work without JS (5/7).
-- **Action results are opt-in.** A default action still refreshes the page, and a plain return value is ignored. `reload: false` puts the return value on `form.result` and `action()` `reply.result`, and skips the loader. A non-page 2xx `Response` still makes the client fall back to a **full page load**. All 7 peers can return arbitrary data from a normal action.
-- **Only one submission can be in flight.** Every `useForm`/`action()` submission is a router visit, and a new visit aborts the previous one client-side; the server keeps running. React Router (fetchers), SolidStart (`useSubmissions`) and SvelteKit remote functions [exp] track many concurrent, keyed submissions.
-- **Revalidation is automatic but all-or-nothing for a default action.** That loader always re-runs, even on validation failure. `reload: false` is the opt-out. There is still no targeted revalidation (Next.js tags/paths, React Router `shouldRevalidate`, SvelteKit single-flight `refresh()`/`set()`, SolidStart `revalidate` keys), and deferred props keep stale values until the next navigation.
-- **Strong form state.** `useForm` errors come typed from the validator schema, flattened from Standard Schema issues into dotted paths (`profile.name`, `contacts.0.email`), and cleared when that value is edited. It also has `hasChanges`, `wasSuccessful`/`recentlySuccessful`, `reset(fields | {initial})`, `resetOnSuccess`, and status-based routing of errors to the call site or an error boundary. `Form` adds `aria-busy`, an alert block and 429 retry gating. Only SvelteKit's [exp] remote `form` comes close.
-- **Optimistic UI** is React-only, through `useOptimistic` composed with `useForm` (integration-tested). Vue, Svelte and Solid have no helper, and `useNavigation()` does not expose the submitted data.
-- **Uploads and CSRF are partial.** Uploads switch the client to multipart automatically, and `withValidator` can schema-check the rebuilt object, including `File` fields. Scalars stay strings (`'1'`/`'0'`, ISO dates), so coercion is the schema's job. There is no size limit and no streaming parser. Page actions get an always-on same-origin check, with no allow-list and no coverage for `routes/` handlers.
+Void handles form submissions with page actions. After one succeeds, the server sends back the page's fresh data in the same response.
+
+**Ahead:** typed form errors, change tracking and reset helpers work the same in all four UI libraries.
+
+## Most important gaps
+
+1. **Forms don't work without JavaScript.** Void's `Form` can't be submitted until the page's scripts have loaded. Five others support it.
+2. **A normal action can't return data.** Its return value is ignored unless the action also skips the page refresh. All seven others can return data.
+3. **Only one submission at a time.** A second one drops the first one's response in the browser, although the server still finishes it. Three others can track several, one of them experimentally.
 
 ## Gap list
 

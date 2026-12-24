@@ -8,15 +8,17 @@
 
 ## At a glance
 
-- **SSR is solid but uneven by adapter.** React pages stream (`renderToReadableStream`). Vue (`renderToString`), Svelte (`render`) and Solid (`renderToStringAsync`) buffer the whole page. Island pages buffer in every adapter. React islands call `renderReactIslandHtml`, which uses `renderToReadableStream` and then buffers (`packages/react/src/runtime/pages-server.ts`).
-- **The biggest rendering gap is in deferred data: it never reaches server HTML.** Void's `defer()` streams *data* (`<script>__resolveDeferred(...)`) after `</html>`. When a page has deferred props, pending keys become never-settling promises and React is aborted after the shell (`packages/react/src/runtime/pages-server.ts`, `deferred-shell.ts`), so resolved Suspense content is rendered on the client in **all four adapters**. Next.js, React Router, TanStack and SolidStart stream the resolved boundary HTML, Astro streams async components in order, and Nuxt does so under its experimental streaming flag. Crawlers and no-JS clients see only the fallback in Void.
-- **Void is ahead on response correctness.** Status, headers and `head()` are all settled before the first byte. The loader runs first, `c.status()` is copied onto the response, and `head()` is synchronous, so Void has no "200 on a streamed 404", no dropped headers and no head patch scripts. Next.js, Nuxt, SvelteKit, SolidStart and Astro all document those hazards.
-- **Vue can install plugins.** `voidVue({ appSetup })` points at a module whose default export is `setup(app)`, optionally returning `dehydrate` / `hydrate` (Pinia is the documented case). The same module runs for island pages (docs/reference/api/pages.md#vue-app-setup).
-- **Void's islands are Astro-style and work across all four libraries.** They are marked with import attributes, and an island page with no islands ships zero JS. `useHead()` works in all four adapters after hydration. Svelte `<svelte:head>` is documented on island pages; several copies of an island that each set head tags can remount the island and reset its inputs. Partners have more strategies: Void has 4 (`load`, `visible`, `idle`, `media:`). It lacks interaction, delay, condition, never and client-only strategies, has no options on idle or visible, and offers no custom strategies. Island props use the same devalue serializer as page data. Markdown's React and Vue emitters still `JSON.stringify` those props. Children and slots cannot be passed. Strategies apply only on island pages, which have no client router.
-- **No server components, no server islands, no PPR-style static shell.** Next.js (PPR, stable) and Astro (server islands, stable) have shells with dynamic holes. RSC is stable in Next.js and experimental in React Router, TanStack and Nuxt.
-- **Per-route control is per page only.** The `.server.ts` exports are `ssr`, `prerender`, `revalidate` and `getPrerenderPaths`, plus the `.island` suffix. Layouts have no companion, so nothing inherits down a subtree, and `ssr` has no config-pattern form. In Pages mode there is no global SPA switch and no component-level client-only helper (`<ClientOnly>`/`useHydrated`), while 5 of the 7 have each.
-- **Prerendering is unusually strong at deploy time.** Pages render inside the built Worker with production bindings, before traffic switches, and seed the ISR cache. The build side is thinner than the field: no crawling, fixed concurrency (4), and failures only warn, with no option to fail the build. TanStack, Nuxt, SvelteKit and SolidStart all offer crawl and fail-on-error, and Next.js fails the build by default.
-- **`ssr = false` is "data-only".** The loader runs on the server and its props are embedded, then the page *mounts* rather than hydrates. That matches TanStack's `ssr: 'data-only'` but applies to the whole page, layouts included. It combines with `prerender = true` to give a prerendered client shell carrying build-time loader data, which no other framework offers per page.
+Void renders pages on the server in all four UI libraries, but only React pages stream.
+
+**Ahead:** status codes, headers and head tags are settled before the first byte. Prerendering at deploy time runs in the real production Worker.
+
+**Islands:** they work in all four libraries, but offer only four loading triggers and can't take children.
+
+## Most important gaps
+
+1. **Deferred data never reaches the server HTML.** Crawlers and visitors without JavaScript see only the fallback. Six others stream it, one of them experimentally.
+2. **Prerender errors don't stop the build.** A page that fails only logs a warning, so it can go unnoticed. Five others can fail the build.
+3. **No client-only component.** There is no built-in way to render just one part of a page in the browser. Five others have one.
 
 ## Gap list
 
@@ -73,6 +75,7 @@
 
 **Behavioral differences that matter:**
 - The adapter-vs-partner picture: **React** streams like Next.js/React Router/TanStack (with the deferred caveat below). **Vue** buffers like stable Nuxt, which streams only under an experimental flag. **Svelte** matches SvelteKit (buffered HTML plus streamed data). **Solid** is behind SolidStart, which streams out-of-order Suspense by default while Void buffers with `renderToStringAsync`.
+- **Vue can install plugins.** `voidVue({ appSetup })` points at a module whose default export is `setup(app)`, optionally returning `dehydrate` / `hydrate` (Pinia is the documented case). The same module runs for island pages (docs/reference/api/pages.md#vue-app-setup).
 - Pages-mode HTML is a fixed template (`packages/void/src/pages/protocol.ts` `renderClientOnlyPage`, `packages/react/src/runtime/pages-server.ts`). Everything outside `<div id="app">` comes from head descriptors. React Router, TanStack, SvelteKit, SolidStart, Next.js and Astro all let the app own the document. Nuxt, like Void, uses head attrs plus hooks.
 
 **Void gap:** partial. Vue/Svelte/Solid adapters and island pages have no component streaming. Pages mode has no user-owned document shell. There is no per-request render-mode option (SolidStart's `createHandler(fn)`).

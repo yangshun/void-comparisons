@@ -8,14 +8,15 @@
 
 ## At a glance
 
-- **Model.** Void is Inertia-style. Each page has exactly **one server-only `loader`** in its `.server.ts` companion. A GET navigation fetches one JSON page object unless a still-valid prefetch, static `/_void/pages/*.json`, `clientProps`, or a shallow query/hash visit answers instead. There are no layout loaders and no isomorphic loaders. A page can export `clientProps` and a client `prefetch` from the component. The only client cache is the prefetch cache. The model is easy to reason about and has no loader waterfalls. It is also the narrowest model of the eight.
-- **Biggest gap: layout and segment data.** All 7 peers let layouts or nested segments load their own data. In Void, cross-page data comes only from global middleware (`c.set('shared')` → `useShared()`). That middleware runs on every navigation, mutation request and prefetch that reaches the server. `export const paths` and `c.isPageRequest()` can limit when it runs. A `clientProps` navigation skips middleware and keeps the last server `shared`. Middleware does not run again when the action re-runs the loader in the same response, so `shared` stays as the action left it (docs/guide/pages-routing/actions-and-forms.md).
-- **Serialization is devalue.** Page props, shared data and deferred values keep `Date`, `Map`, `Set`, `bigint`, `RegExp`, `URL`, `undefined`, and repeated or cyclic references (`docs/guide/pages-routing/loaders.md`, `pages/serialize.ts`). `InferProps` is that value. There is no hook for custom types. Three peers (Nuxt, SvelteKit, SolidStart) have one.
-- **Deferred data is solid but coarse.** `defer()` / `defer('group', fn)` stream, but only as **top-level** props. Resolvers start only **after** the loader returns and the first chunk is built, and after a mutation they keep their last values. React Router, TanStack Start, SvelteKit and SolidStart stream promises from anywhere in the returned data, and the work starts as soon as the promise is created.
-- **There is no invalidation model beyond "refresh this page".** Void has no targeted invalidation by key, tag or URL (5 peers have it), no automatic dependency tracking (3 peers), and no per-route revalidation policy (4 peers). With a single loader, `router.refresh()` already re-runs everything there is to re-run.
-- **The client cache is prefetch-only.** Back/forward navigation refetches unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers. Next.js, TanStack Start and SolidStart reuse cached data on back/forward. Void has an internal `cacheVisitedPageData` engine option, but no plugin option exposes it.
-- **Strengths to keep:** single-request navigation, `defer` groups (one resolver call feeds several props), four prefetch triggers with an SWR `cacheFor: [fresh, expire]` pair, an awaitable `router.prefetch()`, a static `/_void/pages/*.json` fast path, devalue props (`InferProps` matches the wire), per-route middleware around the loader, `requestLocal()`, and one API across four UI libraries. `clientProps` can skip the loader on a client navigation.
-- **Adapter split.** Deferred props are a `Promise` read with `use()` in React and a `{loading, value, error}` union in Vue, Svelte and Solid. React streams the shell. With `defer()`, resolved Suspense HTML still does not stream (area 2). Vue, Svelte and Solid buffer component HTML.
+Each page has one loader that runs only on the server. It is easy to follow, but it is the narrowest model of the eight.
+
+**Ahead:** each navigation needs one request, one deferred call can fill several props, and prefetched data has a built-in freshness window.
+
+## Most important gaps
+
+1. **Layouts can't load their own data.** Shared data has to come from global middleware instead. All seven others support this.
+2. **No way to refresh only some data.** Any refresh runs the whole page loader again. Five others can target it by key, tag or URL.
+3. **Deferred data starts late.** It works only for top-level props, and starts only after the loader returns. Five others start it as soon as it is created.
 
 ## Gap list
 

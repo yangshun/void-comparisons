@@ -8,15 +8,17 @@
 
 ## At a glance
 
-- **Void's URL typing is broad.** One generated map (`.void/routes.d.ts`) covers page, HTTP and WebSocket routes. It types string `Link href`s (opt-in `routing.typedRoutes`), the `routeUrl()` and `RouteDestination` builders, router methods, `c.rewrite()`, `c.redirect()`, revalidate paths, island form URLs, SSE and live-stream clients, typed `fetch`, `useForm` and `action()` (including query parameters on named actions). Bracket patterns are accepted. No other framework covers all of these surfaces from one map.
-- **Void's typed fetch is the strictest of its kind.** An unknown path or an unexported method is a compile error by default. `body`, `query` and `params` are typed from the Standard Schema validator that also checks them at runtime, and responses go through `Serialize<T>`. Only Nuxt 5's rebuilt `$fetch` is comparable, and Nuxt needs `strictRouteTypes: true` to be as strict.
-- **Typed forms are a Void strength.** `useForm` and `action()` give URL autocomplete (including `?named` actions), `data` typed from the body schema, and typed `errors` keys, including nested paths such as `contacts.0.email`. Only SvelteKit's experimental remote `form` and Astro Actions' `isInputError().fields` come close.
-- **Typed env is a Void strength.** Void validates env through a schema, guards server keys from client code at build time, and validates again before deploy and at boot. Only SvelteKit 3 (`src/env.ts`) and Astro (`astro:env`) are at the same level. Nuxt 5 now validates `runtimeConfig` schemas at startup [N5], without the build-time guard.
-- **Gap: route params are typed only when you name the pattern.** `useParams<'/users/:id'>()` returns `{ id: string }` in all 4 adapters, and a wrong pattern or key is a type error (`codegen/route-types.ts` `PagePathMap`). The pattern is not inferred from the file. `useRouter().page`, `useNavigation().page` and `matchPage()` expose the matched pattern and params; checking `pattern` narrows `params`. `c.req.param()` is still untyped unless cast `as PageParams<'/posts/:slug'>` (`CloudContext` has no path generic). React Router, TanStack, Nuxt 5 and SvelteKit infer params from the file.
-- **Page prop types match the wire.** `InferProps<typeof loader>` is the loader's return type, and devalue keeps `Date`, `Map`, `Set`, `bigint`, `undefined` and cyclic references. Typed `fetch` is still JSON, and `Serialize<T>` describes that wire.
-- **Gap: loader→component typing takes three manual steps.** You `export type Props = InferProps<typeof loader>`, then `import type`, then annotate. Every other framework gives the type with no annotation or with one generated import.
-- **Gap: client search params are only partly typed.** An exported page `query` schema types `routeUrl()`, `router.visit()` and `c.redirect()`, and `usePageQuery()` returns the validated output when `exposeQuery` is set. `routeUrl()` / `visit()` accept `queryDefaults`, and `router.visit()` accepts a query updater. On a `clientProps` page, `usePageQuery()` can be the validated output or raw URL values. `useRouter().query` and `Link data` stay untyped, a failed page query is still a JSON 400, and there is no parent inheritance. Only TanStack has the full model, so what remains is a differentiator.
-- **Middleware context is typed by one global augmentation (`CloudContextVariables`).** This is the same model as SvelteKit, SolidStart and Astro. Its index signature makes unknown keys `unknown` rather than an error. TanStack infers context down the middleware chain, and React Router uses typed keys.
+One generated map types links, redirects, server calls and forms. No other framework covers as much from a single map.
+
+**Ahead:** calling an unknown path or method with the typed `fetch` is a compile error by default, and form errors are typed down to nested fields.
+
+**Partly typed:** search params. Only TanStack Start types them fully.
+
+## Most important gaps
+
+1. **Typing loader data takes three manual steps.** Each page exports a type, imports it and annotates its props. All seven others need less.
+2. **Route params aren't inferred from the page's file.** Components have to name the route pattern, and loaders need a cast. Four others infer them.
+3. **No type-check command of its own.** New starters include `vp check`, but existing apps have to set up a checker themselves. Four others integrate one.
 
 ## Gap list
 
@@ -62,6 +64,7 @@
 - Void and Next.js both check plain strings, including template literals with dynamic segments. Void's check is looser: an empty dynamic segment passes (`/users/` matches `/users/:id`), and a root `[slug]` page lets `//example.com` through (docs/guide/type-safety.md).
 - React Router and SvelteKit only check their builder functions. Void checks strings **and** has builders, so it is a superset of both approaches.
 - TanStack is the only framework that types relative navigation (`from` + `..`). Void rejects relative strings on purpose.
+- Void also accepts bracket patterns such as `/users/[id]`.
 - Void's typed destinations also reach server-side `c.rewrite()`. No other framework types an internal rewrite target.
 
 **Void gap:** none for the core capability. Partial at option level: no typed relative paths (TanStack only). A page `query` schema types `routeUrl`'s `query`; pages without one still take a generic `RouteQuery`, and `Link data` is not checked against the schema.
@@ -81,6 +84,7 @@
 
 **Behavioral differences that matter:**
 - In Void, `useParams<'/users/:id'>().idd` and `useParams<'/userz/:id'>()` are type errors. `useParams<{ slgu: string }>()` still compiles, because the manual generic remains, and returns `undefined` at runtime. React Router, TanStack, Nuxt 5 and SvelteKit infer the param names from the file, so that typo is an error without passing a pattern.
+- `useRouter().page`, `useNavigation().page` and `matchPage()` expose the matched pattern and params. Checking `pattern` narrows `params`.
 - SvelteKit and TanStack let a param parser change the param's *type* (`number`). In Void that only happens through `withValidator({ params })`, which also makes a failed match a 400 instead of a not-found.
 
 **Void gap:** partial. Component params are typed when the page pattern is passed. Missing: inference from the component file (React Router, TanStack, Nuxt 5, SvelteKit) and a path-generic `c.req.param()` that does not need a cast. Also missing: a typed transform or matcher for params (SvelteKit, TanStack).
@@ -100,7 +104,7 @@
 
 **Behavioral differences that matter:**
 - TanStack treats search params as typed, validated route state, inherited from parent routes, with retain/strip middleware and an error component when validation throws. Void types and validates a page's own query: builders reject a bad key at compile time, and the loader rejects a bad request with JSON 400. There is no parent schema, and `useRouter().query` is still strings.
-- `usePageQuery()` is the validated value only when `exposeQuery` is set. A prerendered page sees the build-time query, not the visitor's URL.
+- `usePageQuery()` is the validated value only when `exposeQuery` is set. On a `clientProps` page it can be the validated output or raw URL values. A prerendered page sees the build-time query, not the visitor's URL.
 - Void is ahead of the six frameworks that leave search as strings, on the builder types and on the server validator. It is still short of TanStack.
 
 **Void gap:** partial. Missing: `useRouter().query` and `Link data` typed from the schema, a rendered error page instead of JSON 400, parent inheritance, and `retainSearchParams` / `stripSearchParams`. Only TanStack has the last three.
@@ -128,7 +132,7 @@
 
 | Framework | Mechanism | Input typing and runtime validation | Output typing | Errors | Forms / notes |
 |---|---|---|---|---|---|
-| **Void** | Typed `fetch` from `void/client` (ofetch) over the generated `RouteMap`; `fetchStream()` for SSE text | Path must be a `RouteMap` key and the method must be exported (otherwise a compile error). `body`, `query` and `params` are typed from `withValidator` (Standard Schema: Zod 3.25+/4, Valibot ≥1, ArkType ≥2; Drizzle-derived via `void/drizzle-*`) and validated on the server → 400 `{ error, issues[{ slot, issues }] }`. Bodies are **JSON only**. `headers` are untyped. | Inferred handler return through `Serialize<T>`; 204 → `undefined` | `FetchError<T = unknown>` `{ status, data, response }`. The error body is **not typed per route** (packages/void/src/runtime/fetch-error.ts). | `useForm(url, defaults, { params })` and `action()` are typed via `PageActionMap`: URL autocomplete including `?name`, `data` from the body schema, `errors` keys typed, `reset()` args typed. **No import-and-call RPC.** |
+| **Void** | Typed `fetch` from `void/client` (ofetch) over the generated `RouteMap`; `fetchStream()` for SSE text | Path must be a `RouteMap` key and the method must be exported (otherwise a compile error). `body`, `query` and `params` are typed from `withValidator` (Standard Schema: Zod 3.25+/4, Valibot ≥1, ArkType ≥2; Drizzle-derived via `void/drizzle-*`) and validated on the server → 400 `{ error, issues[{ slot, issues }] }`. Bodies are **JSON only**. `headers` are untyped. | Inferred handler return through `Serialize<T>`; 204 → `undefined` | `FetchError<T = unknown>` `{ status, data, response }`. The error body is **not typed per route** (packages/void/src/runtime/fetch-error.ts). | `useForm(url, defaults, { params })` and `action()` are typed via `PageActionMap`: URL autocomplete including `?name`, `data` from the body schema, `errors` keys typed, including nested paths such as `contacts.0.email`, `reset()` args typed. **No import-and-call RPC.** |
 | Next.js | Server Actions (imported `'use server'` functions) | TS types only; no built-in runtime validation | Inferred through the import | Thrown errors / `useActionState` | Route Handlers have no typed client. |
 | React Router | `action` + `Route.ActionArgs` / `actionData`; `useFetcher<typeof action>()` (manual generic) | No built-in validation | Serialization-aware | — | RSC server functions (**unstable**) are plain TS imports. |
 | TanStack Start | `createServerFn().validator(fn \| schema).handler()` | Input inferred from the validator (function param or schema output); validated on the server | Inferred; serializability enforced at type level (`strict`); `ReadableStream<T>` and async generators typed | Thrown errors, `redirect`, `notFound` | Middleware `context` additions inferred. Server routes' `params` typed. |

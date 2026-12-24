@@ -8,23 +8,15 @@
 
 ## At a glance
 
-- **Model.** Void routing is file-based only. Two trees (`routes/` for HTTP handlers, `pages/` for UI) share one filename parser. Pages mode follows the Inertia pattern: every client navigation is a server round-trip for the page's JSON object, unless it is served from the prefetch cache, from `/_void/pages/*.json` in static output, from `clientProps`, or from a shallow visit that changes only the current page's query or hash. A regular search-param change still refetches. Guards, redirects and middleware rewrites live on the server; `routing.rewrites` are applied by the client router as well. There is no client-side route middleware.
-- **Strengths.** One `Link` and router API is shared across React, Vue, Svelte and Solid. Prefetch has 4 triggers, combinable arrays, a per-link TTL with a stale-while-revalidate pair, code + data loading, and a skip when the browser reports Save-Data or a 2G connection. Other strengths: built-in active-link marking (a link with a query must match those params), `data-void-pending` while that destination loads, and `useLinkStatus()` (`current`, `active`, `pending`) plus a `Link` children render in all four adapters, view transitions in all four adapters, automatic window scroll restoration that survives reload (with `scrollRestoration: false` to turn it off), in-place actions that keep scroll, typed URL building (`routeUrl`, `RouteDestination`, opt-in `typedRoutes`, and a page `query` schema on the builder), named layouts with innermost/whole-chain replacement, `.dev`/`.prod` environment-only routes, an abort-safe navigation engine that never lets a stale visit commit, non-GET `Link`s, and `useConfirmLeave()`, which asks before a page with unsaved changes is replaced (links, `router.visit()`, Back, Forward, and the browser's own prompt on tab close).
-- **Table-stakes gaps (6–7 of 7 others):**
-  - **base path** (7/7);
-  - **layout-level data loading** (7/7; layouts get only `useShared()` from middleware; cross-listed with Area 3);
-  - **navigation lifecycle hooks** (6/7: only `useNavigation()` state exists).
-- **Common gaps (3–5):**
-  - Segments and layouts: optional segments, zero-length catch-all, param matchers, layout escape/reset. Partial-segment params now exist (`~[username]`, `[id].json`).
-  - Navigation behavior: a leave check that sees the destination, history `state`, intercepting and masked modal routes. `useConfirmLeave()` (1.19) covers Back, Forward, programmatic visits and tab close. Shallow visits exist, but only for the current page's query or hash, and they carry no history `state`.
-  - Prefetch: code-only prefetch.
-  - Accessibility and view transitions: a route announcer with focus management, and view-transition types/direction.
-  - URL handling: hash/memory routing, programmatic route injection, route metadata, and a search-param setter. `routing.rewrites` now apply in the client router; middleware rewrites and `routing.fallbacks` still run only on the server. `routing.trailingSlash` chooses a slash policy and the static HTML layout.
-  - Current-route identity is now `useRouter().page` (`id`, `pattern`, `params`) and `matchPage()`. The matched layout chain is still not exposed.
-- **Differentiators Void lacks:** parallel routes, TanStack's full search-param model (parent inheritance, retain/strip, and a rendered error page on a bad query — Void types an exported page `query` schema on `routeUrl`, `visit` and `redirect`, and `usePageQuery()` reads the validated output when `exposeQuery` is set), lazy route discovery (React Router, SvelteKit), element-level scroll restoration (TanStack), and keep-alive of departed pages (Next.js [CC], Nuxt).
-- **Page identity is the same in every adapter.** A page's identity is its component plus its route params. The query and hash are not part of it, so a query-only navigation keeps the page mounted. `preserveState: true` keeps the instance across params; `preserveState: false` mounts a new one even for the same identity (`pages/page-identity.ts`, docs/guide/pages-routing/overview.md#page-state).
-  - `resolveOn` exists only in React.
-  - All four adapters stream deferred props over NDJSON during client navigation. SSR streaming is React-only (Area 2).
+Void's routing is file-based and server-driven: most client navigations ask the server for the next page's data, and guards and redirects run there too.
+
+**Ahead:** one link and router API across React, Vue, Svelte and Solid, with flexible prefetching and typed URLs.
+
+## Most important gaps
+
+1. **Layouts can't load their own data.** Shared data has to come from global middleware, or each page loads it again. All seven others support this.
+2. **No base path.** An app can't run under a subpath such as `example.com/shop`. All seven others have one.
+3. **No hooks before or after navigation.** Code such as page-view tracking has to watch the router's state instead. Six others have them.
 
 ## Gap list
 
@@ -101,7 +93,7 @@
 
 **Behavioral differences that matter**
 - Void, Next.js and SvelteKit have **no programmatic route injection**. Nuxt (`pages:extend`, `extendPages`), Astro (`injectRoute`), React Router (code config), TanStack (virtual/code routes) and Solid (config routes) let code or integrations add routes. This matters if Void plugins (auth, admin, docs) are to contribute pages.
-- Void puts **UI and server code in separate files** (`x.tsx` + `x.server.ts`). React Router, TanStack and Solid colocate them in one route module and strip server exports. SvelteKit separates them the way Void does (`+page.svelte` / `+page.server.js`).
+- Void puts **UI and server code in separate files** (`x.tsx` + `x.server.ts`). `routes/` and `pages/` are separate trees that share one filename parser. React Router, TanStack and Solid colocate them in one route module and strip server exports. SvelteKit separates them the way Void does (`+page.svelte` / `+page.server.js`).
 - Void validates route files lightly compared with SvelteKit (reserved `+` names, invalid exports, misspellings, `route_conflict`). Duplicate routes or duplicate page ids are build errors. Fully shadowed dynamic pages only warn. Exporting `HEAD` is an error. Unknown exports are not rejected.
 
 **Void gap:** partial. Missing: a programmatic route definition or injection API for plugins (5/7 have one), a route-tree inspection CLI, and configurable ignore/route tokens (TanStack, Nuxt).

@@ -8,14 +8,15 @@
 
 ## At a glance
 
-- **Void's head API is server-defined and layered.** Precedence is page `head()` > middleware `headDefaults` > config `head`. Merging is deterministic, and head is always rendered into the initial `<head>`, even with React streaming. Bots therefore never miss tags, and Void needs no bot sniffing or per-route streaming opt-outs (Nuxt).
-- **Biggest structural gap: no layout-level server head.** Every other framework lets a layout or parent route contribute head tags that merge down the tree (table stakes). A layout can call `useHead()` after hydration; crawlers still need `head()`.
-- **Second gap: component-level head is client-only.** All four adapters export `useHead()` for `title`, `titleTemplate`, `meta` and `link`. It applies after hydration. Svelte's `<svelte:head>` is still injected on SSR and is documented for island pages. React Router, Nuxt, SvelteKit, SolidStart and Astro allow crawler-visible head tags from any component.
-- **Tag coverage is narrow.** `meta` emits only `name`, `property`, `content` and `charset`, so there is no `http-equiv`, `media` (for example `theme-color` per color scheme) or `itemprop`. There is no `style`, `noscript` or `base`, and no body-position scripts. Scripts, `htmlAttrs` and `bodyAttrs` are not updated on client navigation.
-- **Title templating is layered but flat.** `titleTemplate` is one `%s` string that config, middleware or a page's `head()` can set. Each layer replaces the one below, and `''` drops it, so a page can opt out. A default `title` from config or middleware is used as written. Default error titles `Not Found` / `Internal Server Error` are still wrapped. `useHead({ titleTemplate })` in a layout wraps titles on the client. Layouts cannot add an SSR template, and there is no function form or template params (Next.js and Nuxt have these).
-- **No sitemap, robots, manifest or icon convention.** Only Next.js has the full set. Sitemap generation is common (Next.js, TanStack, Astro). **Open Graph images are no longer missing:** a route can return `OgImageResponse` / `ImageResponse` from `void/image` (HTML rendered by Browser Run, or a third-party renderer). Meta tags are not auto-wired, and there is no `opengraph-image` file.
-- **No canonical, hreflang or JSON-LD helpers and no absolute-URL base.** Canonical links and JSON-LD are written by hand. JSON-LD via `script.innerHTML` is emitted **unescaped**.
-- **Strengths:** a request-aware middleware head layer (unique); the same API across 4 UI libraries; Markdown frontmatter turns into `title`/`description` automatically; and `c.originalUrl()` gives canonical URLs under rewrites.
+A page's head tags are set on the server and always arrive in the first HTML, so crawlers never miss them.
+
+**Ahead:** middleware can set head tags for each request, which no other framework offers.
+
+## Most important gaps
+
+1. **Layouts can't add head tags on the server.** Tags for a whole section have to be set on each page or in middleware. All seven others support this.
+2. **Component head tags reach only the browser.** Tags set with `useHead()` apply after the page loads, so some crawlers miss them. Five others put them in the HTML.
+3. **Several tag types are missing.** Examples are `base`, `noscript` and a theme color per color scheme. Six others support more.
 
 ## Gap list
 
