@@ -8,34 +8,35 @@ This page compares **Void** (native "Void app" mode) with seven metaframeworks, 
 
 ## Versions compared
 
-Each framework's docs were cloned from its GitHub repo between 2026-10-29 and 2026-11-25. Void was read from both its docs and its source. The commit column records exactly what was read.
+Each framework's docs were cloned from its GitHub repo between 2026-11-22 and 2026-12-24. Void was read from both its docs and its source. The commit column records exactly what was read.
 
 | Framework | Version documented | Notes |
 |---|---|---|
-| Void | 1.18.1 | Docs plus `packages/` source, read on `main` 82 commits after the 1.18.1 release. Those commits include query updaters, CSS order on client navigation, global middleware `paths`, and Hono 5. Since 1.13.1 Void adds `useRouter().page`, `clientProps`, `requestLocal()`, portable `waitUntil()`, `reload: false` action results, `useHead()`, CSP nonces, directory middleware for `routes/`, client `routing.rewrites`, and chunk-load reload |
-| Next.js | 16.4 stable | App Router only; a few 16.5-canary items are flagged |
-| React Router | 8.x | Framework mode only |
-| TanStack Start | 1.169+ (first stable) | React flavor; gaps in the Solid flavor are noted |
-| Nuxt | 5.0 **pre-release** (release est. Q4 2026) | Most APIs already shipped in 4.x (4.7 is the latest stable); anything new in 5 is flagged |
-| SvelteKit | 3.x (3.4.1) | Generated API types were checked as well as the docs |
-| SolidStart | 2.0 | Its Nitro v3 deploy layer is still beta |
-| Astro | 7.4 | |
+| Void | 1.20.0 | Docs plus `packages/` source, read at the 1.20.0 release. Since 1.18.1 Void adds `useConfirmLeave()`, `HTTPException` messages on `_error` in the browser, smaller first loads for pages that leave the root layout out, and middleware for static files served at another path. 1.19 also ships the query updaters, CSS order on client navigation, global middleware `paths` and Hono 5 that the last update read on `main` |
+| Next.js | 16.5 (16.5.3) | App Router only. The commit below is a 16.6 canary, but the pages describe stable 16.5. Since 16.4: `use cache` entries in a durable handler survive a deploy while the code is unchanged, `prefetch="navigation"`, and `next dev` syncs `AGENTS.md` on every start |
+| React Router | 8.5 (8.5.5) | Framework mode only. Since the last update: `unstable_useRoute()`, and response status and header helpers for RSC mode, all experimental |
+| TanStack Start | 1.170 (1.170.3) | React flavor; gaps in the Solid flavor are noted. Detected bots now get the complete render by default |
+| Nuxt | 5.0.0-alpha.1 **pre-release** (release est. Q4 2026) | Most APIs already shipped in 4.x (4.7.1 is the latest stable); anything new in 5 is flagged. Since the last update: a built-in CSP option, a documented cache layer, static routes with early 404s on by default, and a base path fixed at build |
+| SvelteKit | 3.7 (3.7.0) | Generated API types were checked as well as the docs. `enhance` is now also an attachment, and the Cloudflare adapter (10) reads `cloudflare.config.ts` instead of a Wrangler file |
+| SolidStart | 2.2 (2.2.5) | The docs still describe 2.0, so 2.1 and 2.2 were read from the package's changelog and source: a cross-site check on server functions, opt-in skew protection, CDN asset URLs and `ssr: "data-only"`. Its Nitro v3 deploy layer is still beta |
+| Astro | 7.5 (7.5.3) | The Cloudflare adapter (15) replaces Wrangler with the `cf` CLI. New experiments: collection storage drivers, collection metadata, and `.astro` rendering in any Vite project |
 
 | Framework | Repo and paths read | Commit (date) |
 |---|---|---|
-| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`d00bcf4d6ac0397a7aa929a4a329c4baad6e165d`](https://github.com/voidzero-dev/void/commit/d00bcf4d6ac0397a7aa929a4a329c4baad6e165d) (2026-12-20) |
-| Next.js | [vercel/next.js](https://github.com/vercel/next.js): `docs/01-app/` | [`a47959503adac8080a8b9a35f79617740d97925f`](https://github.com/vercel/next.js/commit/a47959503adac8080a8b9a35f79617740d97925f) (2026-11-03) |
-| React Router | [remix-run/react-router](https://github.com/remix-run/react-router): `docs/` | [`db80dda076ec9cdcefff480079252fe0c977710e`](https://github.com/remix-run/react-router/commit/db80dda076ec9cdcefff480079252fe0c977710e) (2026-11-02) |
-| TanStack Start | [TanStack/router](https://github.com/TanStack/router): `docs/start/`, `docs/router/` | [`da8c28c498230a5730ce75b2693baeeb3ef68ac1`](https://github.com/TanStack/router/commit/da8c28c498230a5730ce75b2693baeeb3ef68ac1) (2026-11-03) |
-| Nuxt | [nuxt/nuxt](https://github.com/nuxt/nuxt): `docs/` | [`03c8441d1f410b6be5bc1758cfe880e764f09cf9`](https://github.com/nuxt/nuxt/commit/03c8441d1f410b6be5bc1758cfe880e764f09cf9) (2026-11-25) |
-| SvelteKit | [sveltejs/kit](https://github.com/sveltejs/kit): `documentation/docs/`, `packages/kit/types/` | [`db56567747038a090496808d2428181d9eb85f39`](https://github.com/sveltejs/kit/commit/db56567747038a090496808d2428181d9eb85f39) (2026-11-25) |
-| SolidStart | [solidjs/solid-docs](https://github.com/solidjs/solid-docs): `src/routes/solid-start/`, `src/routes/solid-router/` | [`9a9d77a75642f6e2ab68d80b0081d45ad3424b13`](https://github.com/solidjs/solid-docs/commit/9a9d77a75642f6e2ab68d80b0081d45ad3424b13) (2026-10-29) |
-| Astro | [withastro/docs](https://github.com/withastro/docs): `src/content/docs/en/` | [`c73a3bea5a635c1afce0f0516ff22ecb34a3d7d4`](https://github.com/withastro/docs/commit/c73a3bea5a635c1afce0f0516ff22ecb34a3d7d4) (2026-11-03) |
+| Void | [voidzero-dev/void](https://github.com/voidzero-dev/void): `docs/`, `packages/` | [`88e282f3d9866927af6e21c485bc31e7b3ce8ca3`](https://github.com/voidzero-dev/void/commit/88e282f3d9866927af6e21c485bc31e7b3ce8ca3) (2026-12-24) |
+| Next.js | [vercel/next.js](https://github.com/vercel/next.js): `docs/01-app/` | [`f4e2a0146342763467ae273d4413cf6896e30f71`](https://github.com/vercel/next.js/commit/f4e2a0146342763467ae273d4413cf6896e30f71) (2026-12-23) |
+| React Router | [remix-run/react-router](https://github.com/remix-run/react-router): `docs/` | [`be57755bccfb62233f3dbf456317a30ceadbe2b0`](https://github.com/remix-run/react-router/commit/be57755bccfb62233f3dbf456317a30ceadbe2b0) (2026-12-22) |
+| TanStack Start | [TanStack/router](https://github.com/TanStack/router): `docs/start/`, `docs/router/` | [`e3bf9585c83e5367ec7b1ea69315b7539d3e7307`](https://github.com/TanStack/router/commit/e3bf9585c83e5367ec7b1ea69315b7539d3e7307) (2026-12-23) |
+| Nuxt | [nuxt/nuxt](https://github.com/nuxt/nuxt): `docs/` | [`013ad372c99b2619de7f0d43ad15584d1e131e80`](https://github.com/nuxt/nuxt/commit/013ad372c99b2619de7f0d43ad15584d1e131e80) (2026-12-23) |
+| SvelteKit | [sveltejs/kit](https://github.com/sveltejs/kit): `documentation/docs/`, `packages/kit/types/` | [`de9b4a19ba3dc29880ddd432fb5c1eff24709c79`](https://github.com/sveltejs/kit/commit/de9b4a19ba3dc29880ddd432fb5c1eff24709c79) (2026-12-24) |
+| SolidStart | [solidjs/solid-docs](https://github.com/solidjs/solid-docs): `src/routes/solid-start/`, `src/routes/solid-router/` | [`6c3aad68785afde886478ad9a33a8e9fac1712ca`](https://github.com/solidjs/solid-docs/commit/6c3aad68785afde886478ad9a33a8e9fac1712ca) (2026-11-22) |
+| SolidStart (source) | [solidjs/solid-start](https://github.com/solidjs/solid-start): `packages/start/` | [`bd18300ce2bc69aeab427378798443ed3125f94a`](https://github.com/solidjs/solid-start/commit/bd18300ce2bc69aeab427378798443ed3125f94a) (2026-12-08) |
+| Astro | [withastro/docs](https://github.com/withastro/docs): `src/content/docs/en/` | [`ebc639ee5894122ce5c7e9ea96daed64a48e5f29`](https://github.com/withastro/docs/commit/ebc639ee5894122ce5c7e9ea96daed64a48e5f29) (2026-12-23) |
 
 **To update this analysis later**, diff each repo from its recorded commit, limited to the paths above, and re-check only the areas those changes touch. For Void:
 
 ```bash
-git -C void log --oneline d00bcf4d6ac0397a7aa929a4a329c4baad6e165d..HEAD -- docs packages
+git -C void log --oneline 88e282f3d9866927af6e21c485bc31e7b3ce8ca3..HEAD -- docs packages
 ```
 
 Then update the affected area pages, `inventories/void.md` (its version, commit, and every claim the diff changes), the Void facts card and sidebar label, and this table. The same command works for each framework repo with its own commit and paths. Leave the other seven inventories as the snapshots that were read.
@@ -49,7 +50,7 @@ Then update the affected area pages, `inventories/void.md` (its version, commit,
 
   This is a count, not a priority. The area files mark experimental or canary features **[exp]**. A gap that only experimental features elsewhere fill is a weaker signal.
 - **Checking.** Every claim that Void lacks something was checked against Void's source (`packages/`), not just its docs. The comparison step corrected the inventories where needed; each area file notes what changed.
-- **Unverified items.** A few third-party details could not be checked against docs and are marked as unverified in the area files. Most are options of Nuxt's official modules (`@nuxt/image`, `@nuxt/scripts`, sitemap and og-image) and a few Nitro cache options.
+- **Unverified items.** A few third-party details could not be checked against docs and are marked as unverified in the area files. Most are options of Nuxt's official modules (`@nuxt/image`, `@nuxt/scripts`, sitemap and og-image).
 
 ---
 
@@ -67,7 +68,7 @@ Three design decisions explain most of what follows:
 
 ## What to work on first
 
-The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. 1.13 adds typed page queries (`export const query` and `usePageQuery()`), `useLinkStatus()` in all four adapters, Open Graph images (`void/image`), titles on `_error` and `_not-found`, and `scrollRestoration: false`. 1.18 adds `useRouter().page`, `clientProps`, `requestLocal()`, portable `waitUntil()`, opt-in `reload: false` action results, `useHead()` after hydration, and chunk-load reload. What still changes the **page-object protocol** is layout data, and a default action still ignores its return value. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
+The gaps cluster around a handful of foundations. Since 1.6.2, Void has shipped in-layout `_error` and `_not-found` components, `c.status()` on rendered pages, devalue page data (`Date`, `Map`, `Set`, `bigint`, and cyclic references survive the wire), and deploy recovery: a tab whose build is gone reloads on its next navigation. 1.13 adds typed page queries (`export const query` and `usePageQuery()`), `useLinkStatus()` in all four adapters, Open Graph images (`void/image`), titles on `_error` and `_not-found`, and `scrollRestoration: false`. 1.18 adds `useRouter().page`, `clientProps`, `requestLocal()`, portable `waitUntil()`, opt-in `reload: false` action results, `useHead()` after hydration, and chunk-load reload. 1.19 adds `useConfirmLeave()`, which asks before unsaved changes are lost, and keeps `HTTPException` messages when a page fails in the browser. What still changes the **page-object protocol** is layout data, and a default action still ignores its return value. **Recommendation: design those together as one protocol revision ("page protocol v2")** rather than migrating the client engine, the prefetch cache, the static `/_void/pages/*.json` files and all four adapters several times over.
 
 The clusters below are in suggested order. The reasoning is in the last column of each.
 
@@ -113,9 +114,9 @@ The clusters below are in suggested order. The reasoning is in the last column o
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
-| **Base path** | Table stakes (7) | Also a prerequisite for an asset prefix/CDN (Common 4) and for multi-zones. Touches `Link`, `routeUrl` types, static JSON URLs, edge rules and ISR keys. | [1](areas/01-routing.md), [13](areas/13-build-deploy.md) |
+| **Base path** | Table stakes (7) | Also a prerequisite for an asset prefix/CDN (Table stakes: 5 stable + 1 experimental) and for multi-zones. Touches `Link`, `routeUrl` types, static JSON URLs, edge rules and ISR keys. | [1](areas/01-routing.md), [13](areas/13-build-deploy.md) |
 | **Matched layout chain** and static route metadata | Common (4) | `useRouter().page` now exposes `id`, `pattern` and `params`. The matched layout chain is still not returned. | [1](areas/01-routing.md) |
-| **Navigation lifecycle hooks**, plus blocking that covers back/forward and programmatic navigation | Table stakes (6) / Common (5) | Today the only guard is `Link onNavigate`. | [1](areas/01-routing.md) |
+| **Navigation lifecycle hooks**, and a leave check that sees the destination | Table stakes (6) / Common (5) | `useConfirmLeave()` now covers links, `router.visit()`, Back, Forward and tab close. It doesn't tell the app where the visit goes, and there are still no before/after-navigate hooks or router events. | [1](areas/01-routing.md) |
 | **Segment features:** optional segments (5), zero-length catch-all (4), param matchers that affect matching (4) | Common | Partial-segment params such as `~[username]` now exist. Remaining: one parser plus the client matcher for optional segments, empty catch-alls and matchers. | [1](areas/01-routing.md) |
 | **URL/search changes without a loader re-run**, plus history `state` and modal routes | Common (4–5) | A regular query change still refetches. `shallow: true` skips the loader for a query or hash change on the current page, and `clientProps` can skip the loader on a client navigation. History `state` and intercepting routes are still missing. | [1](areas/01-routing.md) |
 | **Skew recovery beyond navigations:** coverage for static output, and an update signal | Differentiator (2) | Navigations already recover, and a failed page or layout import reloads the document once. Prerendered pages of an `output: "static"` app carry no id, and nothing tells an idle tab that a new build is live. | [13](areas/13-build-deploy.md) |
@@ -128,7 +129,7 @@ The clusters below are in suggested order. The reasoning is in the last column o
 | **Automatic fetch memoization** | Common (5) | `requestLocal()` is the public per-request store. There is still no automatic fetch memo like Next.js. | [5](areas/05-caching.md) |
 | **Cross-request data/function cache** | Common (4; 2 stable at runtime) | This is what makes logged-in traffic cheap, because any request with a cookie bypasses Void's page cache. | [5](areas/05-caching.md) |
 | **Pluggable cache provider**, which also brings the page cache to Node/Bun/Deno | Common (3) | Keep Void's safety rules in the core rather than in the provider. | [5](areas/05-caching.md), [13](areas/13-build-deploy.md) |
-| **A limit on how long stale pages are served** | Common (3–4) | Stale entries currently never expire. | [5](areas/05-caching.md) |
+| **A limit on how long stale pages are served** | Common (4) | Stale entries currently never expire. | [5](areas/05-caching.md) |
 | **Draft/preview mode** | Common (4; 2 in core) | | [5](areas/05-caching.md) |
 | **Tag-based invalidation** | Differentiator (2) | Central for content sites. Needs a tag index, and per-colo copies in the Cloudflare edge cache can't be purged by tag. | [5](areas/05-caching.md) |
 
@@ -188,6 +189,7 @@ The roadmap should protect these:
   - built-in active-link marking, including query params on the link;
   - `data-void-pending` on every link to the page that is loading, and `useLinkStatus()` (`current`, `active`, `pending`) plus a `Link` children render in all four adapters;
   - scroll restoration that survives a reload, and in-place actions that keep the scroll position;
+  - `useConfirmLeave()`, one confirm-leave API for links, programmatic visits, Back, Forward and tab close in all four adapters;
   - view transitions in all 4 adapters;
   - non-GET `Link`s.
 - **Correct streaming semantics.** Status, headers and head are settled before the first byte, so there is no "200 on a streamed 404", no dropped headers and no head patch scripts. `c.status()` is the status of the rendered page, and an `HTTPException` renders `_error` or `_not-found` at that status.

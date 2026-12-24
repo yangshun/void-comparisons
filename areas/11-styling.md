@@ -1,6 +1,6 @@
 # 11. CSS & styling
 
-**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
 **Markers:** (unverified) not confirmed in docs or source
 
@@ -25,7 +25,7 @@
 
 ## Where Void is ahead
 
-- **Dev SSR CSS is inlined with nonce and CSP patching in all 4 adapters**, so there is no dev FOUC. Nuxt documents a dev flash under streaming; Next.js and SvelteKit don't address it.
+- **Dev SSR CSS is inlined with nonce and CSP patching in all 4 adapters**, so there is no dev FOUC. Nuxt documents a dev flash under streaming. Next.js links imported CSS in the server HTML and has no dev-specific note; SvelteKit doesn't address it.
 - **Per-route CSS for regular pages with zero config** (entry + layout chain + page). Next.js keeps global CSS across navigations, and SolidStart v2 lets styles accumulate.
 - **CSS modules survive the islands build**, including Vue `<style module>` in island pages (explicitly handled).
 
@@ -36,7 +36,7 @@
 | Framework | Per-route splitting | Order | Removal on client navigation | Production inlining / critical CSS | Dev FOUC |
 |---|---|---|---|---|---|
 | **Void** | **Regular pages:** CSS collected from the client entry + the page's layout chain + the page's manifest keys, plus CSS for lazy components the server render actually loaded (`importedCss` / `renderedCss`), so a page links only its own CSS (`pageCssKeys` in packages/void/src/router/compile.ts; `collectRouteCss` in packages/void/src/runtime/routing/assets.ts). **Island and Markdown pages:** one **shared** production stylesheet for all island pages and their layouts, layouts first (packages/void/src/pages/islands-plugin.ts `islandStyleRoots`). | Dev: root phases, entry → layouts → page. Prod: a file's imports come before its own stylesheets, so a page can override imported component CSS. On client navigation, layout stylesheets are added before the page's (`pages/navigation-engine.ts` `loadPage`). | No removal logic found in the client runtime (`stylesheet` grep in `packages/void/src/pages` and the adapters). Inferred: route CSS loaded by a client navigation stays. | **None**: only `<link rel="stylesheet">` | **Avoided in all 4 adapters:** dev SSR inlines `.css .scss .sass .less .styl .stylus .pcss .postcss` (and Vue/Svelte style blocks) as `<style data-vite-dev-id nonce>` and patches CSP `style-src` (packages/void/src/pages/dev-css-assets.ts, protocol.ts) |
-| Next.js | Chunked per route; `cssChunking` (experimental) | Import order | **Global CSS is not removed** on navigation (React stylesheet integration) | `inlineCss` (experimental) | Not documented |
+| Next.js | Chunked per route; `cssChunking` (experimental) | Import order | **Global CSS is not removed** on navigation (React stylesheet integration) | `inlineCss` (experimental) | Imported CSS is linked in the server HTML `<head>`; nothing dev-specific documented |
 | React Router | Route-module side-effect imports, or a `links` export (`?url`) → `<Links>` | — | `links` are aggregated over matched routes, so they drop out when the route leaves (inferred) | None | Root `Layout` keeps `<Links>` from remounting |
 | TanStack Start | Start manifest links CSS for matched routes via `HeadContent`. Placement scopes it (root, layout, leaf). `import()`/`lazy` CSS is not in SSR links. | Placement | Head links unload with the route | **Experimental** `server.build.inlineCss`: one `<style>` for matched routes, prod SSR only; per-request `handler(req, { inlineCss })`; `url()` rebased; needs a CSP nonce | Styled before hydration (manifest links) |
 | Nuxt | Via Vite | — | — | **`features.inlineStyles`** (Vite only; default inlines `.vue` component styles into SSR HTML); `build:manifest` recipe drops links | SFC styles flash in dev under (experimental) streaming |
@@ -55,12 +55,12 @@
 | Framework | CSS Modules | Preprocessors / PostCSS | Tailwind | Scoped styles | CSS-in-JS |
 |---|---|---|---|---|---|
 | **Void** | Vite default `*.module.css`. Island builds explicitly keep CSS modules and Vue `<style module>` (packages/void/src/pages/islands-plugin.ts `islandStylesPlugin`). | Vite defaults (the dev-inline regex covers Sass/Less/Stylus/PostCSS). **Not documented** in Void docs. | **Not documented or scaffolded** (grepped `tailwind` in `docs/` and `packages/`: no hits). The Vite plugin is expected to work (unverified). | Adapter-native: Vue SFC `scoped`, Svelte component styles. React and Solid: modules only. | **None.** No SSR style-collection hook: React has no `useServerInsertedHTML` equivalent, and the Solid adapter emits only `generateHydrationScript()`, not `getAssets()` (packages/solid/src/plugin-pages.ts). |
-| Next.js | `.module.css` (Turbopack lacks standalone `:local`/`:global`, `@value`, ICSS, `composes` from non-modules) | Sass (`sassOptions`; `functions` unsupported in Turbopack); PostCSS; `useLightningcss` (experimental) | **v4 default** in `create-next-app` | Modules only | Client components: style registry + `useServerInsertedHTML` (styled-components, styled-jsx, MUI, Chakra, Panda, StyleX, vanilla-extract; emotion "working on support") |
+| Next.js | `.module.css` (Turbopack lacks standalone `:local`/`:global`, `@value`, ICSS, `composes` from non-modules) | Sass (`sassOptions`; `functions` unsupported in Turbopack); PostCSS; `useLightningcss` (experimental) | **v4 default** in `create-next-app`, through the `@tailwindcss/turbopack` loader (`@tailwindcss/postcss` for webpack/Rspack) | Modules only | Client components: style registry + `useServerInsertedHTML` (styled-components, styled-jsx, MUI, Chakra, Panda, StyleX, vanilla-extract; emotion "working on support") |
 | React Router | Via Vite | Via Vite | In default templates | Modules | Vanilla Extract mentioned; no CSS-in-JS docs |
 | TanStack Start | `.module.css` (scoped) | "Whatever your bundler supports" | v4 guide (`@tailwindcss/vite`, `@tailwindcss/postcss` for Rsbuild); v3 legacy | Modules | Router how-tos (MUI, Chakra, shadcn) |
 | Nuxt | `<style module>` → `$style` | `lang="scss\|sass\|less\|styl\|stylus\|postcss"`; `vite.css.preprocessorOptions`; PostCSS (`postcss.plugins`/`order`). **Nuxt 5 + Vite adds no PostCSS plugins by default.** | `@nuxtjs/tailwindcss` / UnoCSS (community modules) | `<style scoped>`, `v-bind()` in CSS | Third-party (Panda, Pinceau) |
 | SvelteKit | Via Vite (not documented) | `vitePreprocess({ style: true })`: PostCSS, SCSS, Less, Stylus, SugarSS; `svelte-preprocess` alternative | `npx sv add tailwind` | **Scoped by default** | Not documented |
 | SolidStart | `.module.css/.scss/.sass` | Sass via Vite | `with-tailwindcss` template; `@tailwindcss/vite` | Modules only | `with-solid-styled` template |
-| Astro | In framework components (not in `.astro`) | `<style lang>` Sass/Less/Stylus; PostCSS built in; LightningCSS via Vite | v4 via `astro add tailwind` (`@tailwindcss/vite`) | **Scoped by default**: `scopedStyleStrategy` `'attribute'` (default), `'class'`, `'where'`; `is:global`, `:global()`, `define:vars`, `class:list` | Not covered beyond React `experimentalDisableStreaming` |
+| Astro | In framework components (not in `.astro`) | `<style lang>` Sass/Less/Stylus; PostCSS built in; Lightning CSS minifies production CSS and can replace PostCSS (`css.transformer`) | v4 via `astro add tailwind` (`@tailwindcss/vite`) | **Scoped by default**: `scopedStyleStrategy` `'attribute'` (default), `'class'`, `'where'`; `is:global`, `:global()`, `define:vars`, `class:list` | Not covered beyond React `experimentalDisableStreaming` |
 
 **Void gap:** partial. Missing: SSR integration for CSS-in-JS (React adapter streaming and Solid `getAssets()`; Next.js only), and documented or scaffolded Tailwind/preprocessor setup, which all 7 others document or scaffold.

@@ -1,6 +1,6 @@
 # 3. Data loading
 
-**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
 **Markers:** [exp] experimental, unstable or canary · [CC] Next.js with Cache Components on (the create-next-app default)
 
@@ -143,7 +143,7 @@
 | Framework | What is cached | Key | Freshness default | Retention | Back/forward | Controls |
 |---|---|---|---|---|---|---|
 | **Void** | **prefetched page objects only** | `METHOD:url` (full URL including query) | `cacheFor` `'30s'`; `cacheFor: [fresh, expire]` serves stale entries while refetching in the background; `0` = single-use | Timer deletes the entry at `expire` | **refetch**: visited pages are not cached, unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers | `Link cacheFor`, plugin `prefetch.cacheFor`; `router.flush(url)`, `flushAll()`; any non-GET visit flushes everything. The engine's `cacheVisitedPageData` option (reuse visited GET page objects, SWR) exists but is **not wired** to any plugin option (pages/navigation-engine.ts; only tests pass it). |
-| **Next.js** | RSC payloads of visited and prefetched segments; layouts and loading states reused; pages not cached by default | segment | `cacheLife` `stale` (≥30 s enforced); `staleTimes` [exp]: dynamic 0 s, static 300 s | session; cleared by a hard refresh | reused | Any revalidation call from an action **clears the whole client cache**. |
+| **Next.js** | RSC payloads of visited and prefetched segments; layouts and loading states reused; pages not cached by default | segment | `cacheLife` `stale` (≥30 s enforced); `staleTimes` [exp]: dynamic 0 s, static 300 s | session; cleared by a hard refresh | reused | From an action, `updateTag`, `revalidatePath` and `revalidateTag` with `expire: 0` **clear every prefetched and back/forward route**. `refresh()` clears only the back/forward pages. `revalidateTag(tag, 'max')` clears nothing. |
 | **React Router** | **none** (docs call client caching "redundant" given revalidation) | — | — | — | refetch | DIY `clientLoader` cache; `unstable_fetch` `force-cache` on POP [exp]; HTTP cache |
 | **TanStack Start** | SWR router cache of loader data + preload lanes | path params + `loaderDeps` | `staleTime` 0 (background reload on re-entry); `preloadStaleTime` 30 s | `gcTime` 5 min; `preloadGcTime` 5 min | cached data shown, reloaded if stale | per route + router defaults; `shouldReload`; `staleReloadMode: 'background' \| 'blocking'` |
 | **Nuxt** | `payload.data` / `static.data` per key | key | until refreshed | `purgeCachedData` (on by default) clears it on navigation | setup re-runs; `getCachedData` can serve it; `<KeepAlive>` | `getCachedData(key, nuxtApp, { cause })`; `useNuxtData` |
@@ -183,7 +183,7 @@
 | Framework | Automatic tracking | Targeted invalidation | Revalidate all | Notes |
 |---|---|---|---|---|
 | **Void** | none | `router.flush(url[, method])` drops **only the prefetch entry**, not live data | `router.refresh(options?)` re-runs the current page loader (same history entry; keeps state and scroll); `router.flushAll()` empties the prefetch cache | Server HTML cache: `revalidate({ paths \| all })` from `void/isr` (area 5). |
-| **Next.js** | none (explicit) | `revalidateTag` / `updateTag` (tags from `cacheTag()` or `fetch` `next.tags`), `revalidatePath`; implicit soft tags per path | `router.refresh()`, `refresh()` | Server caches and the client cache together. |
+| **Next.js** | none (explicit) | `revalidateTag` / `updateTag` (tags from `cacheTag()` or `fetch` `next.tags`), `revalidatePath`; implicit soft tags per path | `router.refresh()`, `refresh()` | Server caches and the client cache together; `revalidateTag(tag, 'max')` leaves the client cache alone. |
 | **React Router** | none (router-driven) | per-route opt-out with `shouldRevalidate` | `useRevalidator().revalidate()` (window focus, polling) | Hot Data Revalidation in dev. |
 | **TanStack Start** | path params + explicit `loaderDeps` | `router.invalidate({ filter, sync, forcePending })`, `router.clearCache({ filter })` | `router.invalidate()` (also re-runs `beforeLoad`) | Covers committed, cached and in-flight generations. |
 | **Nuxt** | reactive `key`, reactive fetch options (auto-watched), `watch: [...]` | `refreshNuxtData(keys)`, `clearNuxtData(keys \| predicate)`, instance `refresh()` | `refreshNuxtData()` | `enabled` gate (v4.5). |
@@ -198,7 +198,7 @@
 | Framework | Default on client GET navigation | Back/forward | Per-route control | Call-site control |
 |---|---|---|---|---|
 | **Void** | Fetch the destination page object unless a usable prefetch entry, `clientProps`, or a shallow query/hash visit answers | refetch, unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers | none | `Link prefetch` / `cacheFor`; `reloadDocument`; `shallow` |
-| **Next.js** | Layouts are reused (partial rendering); page segments are refetched unless still within their stale time | router cache | `cacheLife` stale; segment `export const prefetch` | `<Link prefetch>`; `router.prefetch(href, { kind })` [EXP: 16.5 canary] |
+| **Next.js** | Layouts are reused (partial rendering); page segments are refetched unless still within their stale time | router cache | `cacheLife` stale; segment `export const prefetch` | `<Link prefetch>`; `router.prefetch(href, { kind })` |
 | **React Router** (SSR) | **All active loaders** on every navigation | all loaders | `shouldRevalidate({ currentUrl, nextUrl, currentParams, nextParams, formMethod, formAction, formData, json, text, actionResult, actionStatus, defaultShouldRevalidate })` | `defaultShouldRevalidate` on `<Form>`, `<Link>`, `useSubmit`, `fetcher.submit`, `useNavigate` |
 | **TanStack Start** | SWR: show cached data, reload in the background when stale (`staleTime` 0) | cached | `staleTime`, `gcTime`, `shouldReload`, `staleReloadMode`, `loaderDeps` | `router.invalidate`, `router.load` |
 | **Nuxt** | The new page's composables run; persistent layouts don't re-run unless their key or watch sources change | setup re-runs | `getCachedData`, `watch: false`, `key` | — |
@@ -216,7 +216,7 @@
 |---|---|---|---|---|
 | **Void** | ✗ | Middleware `c.set('shared', {...})` → `useShared()`, typed through `CloudContextVariables` | n/a | Global middleware runs once per request, including JSON navigations and prefetches. An action's loader re-run does not run it again; update `shared` in the action, or redirect |
 | **Next.js** | Layout Server Components | Root layout / context providers; promise shared via context | `React.cache` dedupe | Layouts are not re-rendered on navigation |
-| **React Router** | Layout-route loaders | Root loader; middleware `context` | Client: `useRouteLoaderData(id)`, `useMatches()`. Server: middleware context | Revalidated on every navigation by default |
+| **React Router** | Layout-route loaders | Root loader; middleware `context` | Client: `useRouteLoaderData(id)`, `useMatches()`, `unstable_useRoute(id?)` [exp] (`handle`, `loaderData` and `actionData`). Server: middleware context | Revalidated on every navigation by default |
 | **TanStack Start** | Layout-route `loader` / `beforeLoad` | Router `context` (DI) | `beforeLoad` context merged downward; `parentMatchPromise` | SWR |
 | **Nuxt** | Composables in layouts | `useState`, plugins, `callOnce` | Shared keys | The layout instance persists |
 | **SvelteKit** | `+layout(.server).js` load | Root layout; `page.data` | `parent()`; `page.data` (ancestors read descendant data) | Re-runs only when its dependencies change |

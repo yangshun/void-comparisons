@@ -1,6 +1,6 @@
 # Bugs and hazards found in Void's source
 
-Found while comparing Void with the other frameworks. When a bug is fixed, its row is removed. Re-checked against [`d00bcf4d`](https://github.com/voidzero-dev/void/commit/d00bcf4d6ac0397a7aa929a4a329c4baad6e165d) (1.18.1 plus 82 commits on `main`, 2026-12-20); every row below is still present. The `preserveState` row was removed: it now works in all four adapters (see [Routing](areas/01-routing.md)). The row on client errors after a deploy was removed earlier: navigations now reload when the server runs another build, and a failed page or layout import reloads the document once (see [Build and deploy](areas/13-build-deploy.md)).
+Found while comparing Void with the other frameworks. When a bug is fixed, its row is removed. Re-checked against [`88e282f3`](https://github.com/voidzero-dev/void/commit/88e282f3d9866927af6e21c485bc31e7b3ce8ca3) (1.20.0, 2026-12-24); every row below is still present. The `preserveState` row was removed: it now works in all four adapters (see [Routing](areas/01-routing.md)). The row on client errors after a deploy was removed earlier: navigations now reload when the server runs another build, and a failed page or layout import reloads the document once (see [Build and deploy](areas/13-build-deploy.md)).
 
 These are separate from feature gaps. Every row was found by a comparison agent and cites the file it comes from. **Double-checked** marks the ones then confirmed a second time by reading the code directly.
 

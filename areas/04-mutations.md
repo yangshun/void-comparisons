@@ -1,6 +1,6 @@
 # 4. Mutations
 
-**Versions:** Void 1.18.1 · Next.js 16.4 (App Router) · React Router 8 (framework mode) · TanStack Start 1.169 (React) · Nuxt 5.0 pre-release (4.x is stable) · SvelteKit 3.4 · SolidStart 2.0 · Astro 7.4
+**Versions:** Void 1.20.0 · Next.js 16.5 (App Router) · React Router 8.5 (framework mode) · TanStack Start 1.170 (React) · Nuxt 5.0.0-alpha.1 (4.7 is stable) · SvelteKit 3.7 · SolidStart 2.2 · Astro 7.5
 
 **Markers:** [exp] experimental, unstable or canary
 
@@ -30,8 +30,8 @@
 | Targeted or partial revalidation after a mutation | Next.js (`revalidateTag`/`revalidatePath`/`refresh`), React Router (`shouldRevalidate`, `defaultShouldRevalidate`), SvelteKit (single-flight `refresh()`/`set()`, `.updates()` + `requested()`), SolidStart (`revalidate` keys via `X-Revalidate`) | Common (4) | `reload: false` skips the loader. A default action still re-runs it, including after a `ValidationError`. There is still no "only these props" (Inertia `only`). |
 | RPC server functions | Next.js, TanStack Start, SolidStart, Astro (stable); SvelteKit `command`/`query` [exp]; React Router RSC `"use server"` [exp] | Common (4 stable) | Void's typed `fetch` to `routes/` covers typing, but there is no client state or revalidation hook. If added, CSRF must cover it (TanStack Start auto-installs middleware for server fns). |
 | GET / search forms with client-side navigation | Next.js (`<Form action="/search">`, with prefetch), React Router (`<Form method="get">`), SvelteKit (GET forms routed like links), Astro (ClientRouter) | Common (4) | `FormMethod` excludes `get` and nothing intercepts native submits. Could map to `router.visit(url, { data })`, since `Link` already serializes GET `data` to a query string. |
-| Trusted-origins allow-list for page actions; opt-in protection for `routes/` | Next.js (`allowedOrigins`), React Router (`allowedActionOrigins`), SvelteKit (`csrf.trustedOrigins`), TanStack Start (`origin`; middleware attachable to routes) | Common (4) | Keep the current behaviour of allowing requests with no origin headers, or make it configurable (TanStack Start rejects them by default). |
-| Configurable request body-size limit | Next.js (`serverActions.bodySizeLimit` 1 MB), SvelteKit (`BODY_SIZE_LIMIT`), Astro (`security.actionBodySizeLimit` 1 MB) | Common (3) | Hono's `bodyLimit` middleware may work (not documented by Void). Note that Cloudflare has platform caps. |
+| Trusted-origins allow-list for page actions; opt-in protection for `routes/` | Next.js (`allowedOrigins`) [exp], React Router (`allowedActionOrigins`), SvelteKit (`csrf.trustedOrigins`), TanStack Start (`origin`; middleware attachable to routes) | Common (3 stable + 1 exp) | Keep the current behaviour of allowing requests with no origin headers, or make it configurable (TanStack Start rejects them by default). |
+| Configurable request body-size limit | Next.js (`experimental.serverActions.bodySizeLimit` 1 MB) [exp], SvelteKit (`BODY_SIZE_LIMIT`), Astro (`security.actionBodySizeLimit` 1 MB) | Common (2 stable + 1 exp) | Hono's `bodyLimit` middleware may work (not documented by Void). Note that Cloudflare has platform caps. |
 | `replace` and history `state` for React `useForm` submissions | React Router (`replace`, `state`), Next.js (`replace`), SvelteKit (`data-sveltekit-replacestate`) | Common (3) | Scroll is closed: an in-place action keeps scroll unless `preserveScroll: false` (`pages/navigation-engine.ts` `makeCommit`). React `useForm` takes `preserveScroll` as a hook option; `action()` takes it per call. Vue, Svelte and Solid still take `replace` and `viewTransition` per submit. React does not. |
 | Submitted data in global navigation or submission state (optimistic and pending UI elsewhere) | React Router (`navigation.formData`, `fetcher.formData`), SolidStart (`submission.input`); Next.js (`useFormStatus().data`, React) | Common (3) | `useNavigation()` exposes `{ state, location, method, page }`. `page` is the destination page, not submitted form data. |
 | Framework optimistic helper (non-React) | SvelteKit `withOverride` [exp] | Differentiator (1, [exp]) | React already composes `useOptimistic` with `useForm`. Vue, Svelte and Solid would need a helper keyed to `useForm`. |
@@ -46,7 +46,7 @@
 - **An automatic, single-round-trip refresh of the current page** after every action, with no developer call. Next.js re-renders only when invalidation functions are called; React Router needs a second request.
 - **Status-category error routing.** Expected 4xx stay with the form, and auth or 5xx errors go to boundaries. This is built in; peers leave it to convention.
 - **An accessible, quota-aware `Form`.** It renders a `role="alert"` error block, a `renderError` override, and `aria-busy`, and it gates resubmission on `UsageLimit` 429 `retryAt` without auto-retrying.
-- **The page-action origin check is on by default**, with `Sec-Fetch-Site` and `Referer` fallbacks. Nuxt and SolidStart have no built-in check.
+- **The page-action origin check is on by default**, with `Sec-Fetch-Site` and `Referer` fallbacks. Nuxt has no built-in check.
 - **Well-specified redirect semantics.** `c.redirect()` sends the location unchanged. A named action still drops its action key when the follow-up is a GET and keeps the page's other parameters. Config `routing.redirects` still merge the request query.
 - **`Link method="post" data={…}`** for one-click mutations, plus the `action()` helper with `{ ok, pageData, result } | { ok: false, error }`. A default action leaves `result` undefined.
 - **One mutation API across React, Vue, Svelte and Solid.** React additionally integrates with `useActionState`, `useFormStatus` and `useOptimistic`.
@@ -106,9 +106,9 @@
 | **Next.js** | `FormData` (forms) or Flight-encoded args (RPC); `.bind()` for extra args | BYO (Zod/Valibot examples) | `Object.fromEntries(formData)` (includes `$ACTION_*` keys) | whatever you return |
 | **React Router** | urlencoded (default), multipart, `text/plain`; `application/json` via `useSubmit`/`fetcher.submit` `encType` | BYO | ✗ | `data({ errors }, { status: 400 })` |
 | **TanStack Start** | serializer types, or `FormData` (POST only) | `.validator(fn \| schema)` | ✗ (validator gets raw `FormData`) | thrown error |
-| **Nuxt** | `$fetch` JSON or `FormData`; server `readBody`, `event.req.formData()`, `readMultipartFormData` | `readValidatedBody` / `getValidatedQuery` / `defineValidatedHandler` (Standard Schema) → 400 with `data.issues` | ✗ | `data.issues` |
+| **Nuxt** | `$fetch` JSON or `FormData`; server `readBody` (JSON and urlencoded; multipart gets a 415), `event.req.formData()` | `readValidatedBody` / `getValidatedQuery` / `defineValidatedHandler` (Standard Schema) → 400 with `data.issues` | ✗ | `data.issues` |
 | **SvelteKit** | Form actions: `request.formData()`. Remote `form`: form data → object by field name (`n:`/`b:` coercion prefixes, nested `a.b` / `a[0]`) [exp]. Remote `command`/`query`: devalue args | Remote functions: Standard Schema, or `'unchecked'` [exp]; form actions BYO | ✓ remote `form` [exp] | `fields.x.issues()`, `allIssues()`; `invalid(issue.x('msg'))` |
-| **SolidStart** | `FormData` for multipart, else `URLSearchParams` (the reference page; other pages say `FormData`); server-fn args via Seroval (`FormData`, `Blob` and `File` passed raw) | BYO (Valibot example) | ✗ | whatever you return |
+| **SolidStart** | `FormData` for multipart, else `URLSearchParams` (the reference page; other pages say `FormData`); server-fn args via Seroval (files and blobs anywhere in the arguments since 2.2, sent as multipart parts) | BYO (Valibot example) | ✗ | whatever you return |
 | **Astro** | `accept: 'json'` (default) or `'form'` | ✓ Zod `input` (failure returns `BAD_REQUEST` before the handler runs) | ✓ with `accept: 'form'`: `number` → number, checkbox → boolean, `file` → `File`, repeated names → array, empty → `null` | `isInputError(e).fields[name]` |
 
 **Behavioral differences that matter:** Void's client still chooses the encoding from the *data*, not from a form attribute. A validated action now accepts the multipart body a file upload produces. Scalars arrive as the client encoded them. Astro coerces numbers, checkboxes and empty fields; SvelteKit's remote `form` [exp] uses coercion prefixes.
@@ -117,14 +117,14 @@
 
 ### Form component(s): props and options
 
-Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Router `<Form>` | SvelteKit native `<form>` + `use:enhance` / remote `form` | SolidStart native `<form action>` | Astro native `<form>` + ClientRouter. TanStack Start and Nuxt have **no form component** and are omitted.
+Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Router `<Form>` | SvelteKit native `<form>` + `enhance` / remote `form` | SolidStart native `<form action>` | Astro native `<form>` + ClientRouter. TanStack Start and Nuxt have **no form component** and are omitted.
 
 | Capability | Void | Next.js | React Router | SvelteKit | SolidStart | Astro |
 |---|---|---|---|---|---|---|
-| Component | `Form` in all 4 adapters; props `form` (required), `method`, `renderError` (a snippet in Svelte), plus native attributes (React omits `action`/`onSubmit`/`method`) | `<Form>` (`next/form`) | `<Form>` | none: native form + `use:enhance`, or `{...remoteForm}` [exp] | none: native form | none: native form |
+| Component | `Form` in all 4 adapters; props `form` (required), `method`, `renderError` (a snippet in Svelte), plus native attributes (React omits `action`/`onSubmit`/`method`) | `<Form>` (`next/form`) | `<Form>` | none: native form + `{@attach enhance()}` (3.7; `use:enhance` before), or `{...remoteForm}` [exp] | none: native form | none: native form |
 | `method` | `post` (default), `put`, `patch`, `delete`. **No `get`** | string `action` = GET search form; function = Server Action. `method` unsupported | `get` (default), `post`, `put`, `patch`, `delete` | POST (actions); GET forms go through the router | `post` (required) | GET/POST |
 | Target | from `useForm(url)`, including `?name` and `:params` filled at submit | `action` (`""` = same route) | `action`, defaulting to the **closest route** in context; `relative` | `action="?/name"`, `formaction` | `action.url`; `.with()` | `actions.x` → `?_astroAction=` |
-| `encType` | automatic: JSON, or multipart when files are present | unsupported | urlencoded / multipart / `text/plain` | native; `use:enhance` requires multipart when there is a file input | native | native |
+| `encType` | automatic: JSON, or multipart when files are present | unsupported | urlencoded / multipart / `text/plain` | native; `enhance` requires multipart when there is a file input | native | native |
 | Non-navigating mode | ✗ (always a router visit) | function actions don't navigate | `navigate={false}` + `fetcherKey` | `update({ navigate: false })`; remote forms don't navigate | default (actions don't navigate) | — |
 | Replace history | automatic (same URL replaces; a redirect pushes). `replace` is a per-submit option in Vue/Svelte/Solid, **not React** | `replace` (string action) | `replace` | `data-sveltekit-replacestate` (GET forms) | — | — |
 | Scroll | **Keeps scroll** when the action stays on the same URL. A redirect, or `preserveScroll: false`, scrolls to the top (or the hash). React sets `preserveScroll` on `useForm()`; Vue, Svelte and Solid pass it per submit; `action()` takes it per call (`pages/navigation-engine.ts` `makeCommit`) | `scroll` (default true) | `preventScrollReset` | `data-sveltekit-reset="false"` | — | — |
@@ -152,7 +152,7 @@ Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Rout
 | **React Router** | `useFetcher()`, `<fetcher.Form>`, `fetcher.submit/load`, `<Form navigate={false} fetcherKey>` | concurrent; each triggers revalidation, older in-flight revalidations are cancelled | `key` shares state; `useFetchers()` lists all in flight | resubmitting cancels that fetcher's pending request | all active loaders |
 | **TanStack Start** | Server functions | unlimited | — (TanStack Query `useMutation` recommended) | `AbortSignal` mentioned | manual |
 | **Nuxt** | `$fetch` | unlimited | — | — | manual |
-| **SvelteKit** | Remote `command`, remote `form` (non-navigating), `use:enhance` + `navigate: false` | concurrent (`pending` is a **count**) | `form.for(id)` instances | `controller` in `SubmitFunction` | remote form: everything; command: nothing |
+| **SvelteKit** | Remote `command`, remote `form` (non-navigating), `enhance` + `navigate: false` | concurrent (`pending` is a **count**) | `form.for(id)` instances | `controller` in `SubmitFunction` | remote form: everything; command: nothing |
 | **SolidStart** | `useAction()`, form submissions | concurrent | `useSubmissions(action, filter?)` (all records, each with `retry()`/`clear()`); `useSubmission` (latest) | `clear()` | all active queries, or the given keys |
 | **Astro** | `actions.x()` RPC | unlimited | — | — | none |
 
@@ -213,11 +213,11 @@ Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Rout
 | Framework | Default after success | Round trips | Targeting | Opt-out | After a failed submission |
 |---|---|---|---|---|---|
 | **Void** | **A default action re-runs the current page's loader on the server and returns the new props in the same response** (single-flight for the current page). The prefetch cache is flushed entirely. Global middleware does not run again, so `shared` is whatever the action request already set. Deferred props are **stripped and keep their last values** until the next navigation. `reload: false` skips the loader and returns `{ result }` | 1 (a redirect is followed in the same `fetch`, and the destination JSON is used as the GET result) | ✗ | `definePageAction(..., { reload: false })` | A default action **also re-runs** the loader on `ValidationError` (the page is returned with `errors`). A `reload: false` client request returns 422 `{ errors }` and skips the loader |
-| **Next.js** | Re-renders the current route in the same response **only if** the action called `updateTag`, `revalidatePath` or `refresh()`, mutated cookies, or redirected; otherwise only the return value comes back. Any revalidation clears the whole client cache | 1 | tags / paths | default is "nothing" | — |
+| **Next.js** | Re-renders the current route in the same response **only if** the action called `updateTag`, `revalidatePath`, `revalidateTag` with `expire: 0` or `refresh()`, mutated cookies, or redirected; otherwise only the return value comes back. Immediate invalidations clear all prefetched and back/forward routes; `refresh()` clears only the back/forward pages | 1 | tags / paths | default is "nothing" | — |
 | **React Router** | **All active loaders** (2xx), including after fetcher and resource-route submissions | 2 for client submissions (POST, then `.data` GET); 1 for a document POST | — | `shouldRevalidate`, `defaultShouldRevalidate` | non-2xx: **no** revalidation |
 | **TanStack Start** | none (`router.invalidate()` by hand; does not purge CDN or DB caches) | 2 | `filter` | — | — |
 | **Nuxt** | none (`refresh()`, `refreshNuxtData(keys)`) | 2 | keys | — | — |
-| **SvelteKit** | Form actions: the page's loads re-run (`use:enhance`: `refreshAll` on success). Remote `form` [exp]: all queries and loads by default, or **single-flight** targeted updates via `query(arg).refresh()` / `.set(v)` / `.reconnect()` inside the handler, or client-requested `.updates(...)` that the server must accept with `requested(query, limit)`. `command`: nothing | 1 (single-flight) or 2 | query and arg level | `update({ refreshAll: false })`; `.updates()` with no args | `refreshAll` defaults to false on failure |
+| **SvelteKit** | Form actions: the page's loads re-run (`enhance`: `refreshAll` on success). Remote `form` [exp]: all queries and loads by default, or **single-flight** targeted updates via `query(arg).refresh()` / `.set(v)` / `.reconnect()` inside the handler, or client-requested `.updates(...)` that the server must accept with `requested(query, limit)`. `command`: nothing | 1 (single-flight) or 2 | query and arg level | `update({ refreshAll: false })`; `.updates()` with no args | `refreshAll` defaults to false on failure |
 | **SolidStart** | All active queries; **single-flight** when the affected queries are preloaded by the (destination) route's `preload` (`singleFlight` default true) | 1 or 2 | `json(...)` / `reload(...)` / `redirect(..., { revalidate: keys })` → `X-Revalidate` header | `revalidate: []` | — |
 | **Astro** | Form submissions re-render the page (fresh); RPC refreshes nothing | 1 | — | — | — |
 
@@ -248,12 +248,12 @@ Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Rout
 | Framework | Client | Server parsing | Size limit | Streaming | Validation |
 |---|---|---|---|---|---|
 | **Void** | `useForm` / `action()`: automatic multipart when `data` holds a `File`, `Blob` or `FileList`. `useIslandForm` is JSON-only (no files) | `await c.req.parseBody()` (Hono; buffers the whole body). `withValidator` rebuilds that into the schema's object. | **none** in the framework (platform limits only) | ✗ (`file.stream()` to R2 only after the buffered parse) | A schema can require a `File`. There is no framework file-size or MIME helper; the docs still show `instanceof File` + `ValidationError`. |
-| **Next.js** | `FormData` | `formData()` | `serverActions.bodySizeLimit`, **1 MB** default (raw multipart) | ✗ | BYO; a string `<Form>` sends only the file name |
+| **Next.js** | `FormData` | `formData()` | `experimental.serverActions.bodySizeLimit` [exp], **1 MB** default (raw multipart) | ✗ | BYO; a string `<Form>` sends only the file name |
 | **React Router** | `encType="multipart/form-data"` | `@remix-run/form-data-parser` `parseFormData(request, uploadHandler)` | not documented | ✓ per-file upload handler | BYO |
 | **TanStack Start** | `FormData` to a POST server fn | validator gets `FormData`; server routes use `request.formData()` | not documented | ✗ | manual |
-| **Nuxt** | `FormData` body | `event.req.formData()`, `readMultipartFormData` | not documented | ✗ | — |
+| **Nuxt** | `FormData` body | `event.req.formData()` | not documented | ✗ | — |
 | **SvelteKit** | native multipart; remote form `.as('file' \| 'file multiple')` [exp]; commands accept `File` | `request.formData()` | `BODY_SIZE_LIMIT` (adapter-node/bun, 512K default) → 413 | limit enforced while streaming | remote form schema (`v.file()`) [exp] |
-| **SolidStart** | `enctype` multipart; `File`/`Blob` passed raw to server fns | `FormData` | not documented | ✗ | BYO |
+| **SolidStart** | `enctype` multipart; `File`/`Blob` anywhere in server-function arguments (2.2) | `FormData` | not documented | ✗ | BYO |
 | **Astro** | `enctype` multipart | Actions `z.instanceof(File)` | `security.actionBodySizeLimit` **1 MB**; Node adapter `bodySizeLimit` 1 GB | ✗ | Zod |
 
 **Void gap: partial.** Missing: a configurable body-size limit (Next.js, SvelteKit, Astro); file support in `useIslandForm`; streaming multipart. A Standard Schema can validate a `File` field. No framework documents upload progress.
@@ -263,12 +263,12 @@ Columns run left to right: Void `Form`/`useForm` | Next.js `<Form>` | React Rout
 | Framework | Built in | Check | Requests with no origin headers | Scope | Allow-list |
 |---|---|---|---|---|---|
 | **Void** | ✓ for page actions, always on | `Origin` must equal the request URL's origin. Otherwise `Sec-Fetch-Site` must be `same-origin` or `none`. Otherwise `Referer` must have the same origin | **allowed** (non-browser clients) | **page actions only**; `routes/` handlers are unprotected (docs suggest Hono `csrf()`); Void auth ignores the session on cross-origin non-GET unless `trustedOrigins` allows it | **none** for page actions | 
-| **Next.js** | ✓ | `Origin` host vs `X-Forwarded-Host` / `Host` | allowed with a warning | Server Actions (POST only) | `serverActions.allowedOrigins` (`*`, `**` wildcards) |
+| **Next.js** | ✓ | `Origin` host vs `X-Forwarded-Host` / `Host` | allowed with a warning | Server Actions (POST only) | `experimental.serverActions.allowedOrigins` [exp] (`*`, `**` wildcards) |
 | **React Router** | ✓ | origin validation | not documented | actions on UI routes (not resource routes) | `allowedActionOrigins` (globs) |
 | **TanStack Start** | ✓ for server functions (auto-installed only when there is no custom `src/start.ts`) | `Sec-Fetch-Site`, `Origin` or `Referer` same-origin | **rejected** unless `allowRequestsWithoutOriginCheck` | server functions; attachable to server routes | `origin` override |
 | **Nuxt** | ✗ (not documented) | — | — | — | — |
 | **SvelteKit** | ✓, always on (v3) | origin vs app origin / `paths.origin` | cross-origin mutative requests **without `Content-Type`** are rejected | form submissions + remote calls | `csrf.trustedOrigins` |
-| **SolidStart** | ✗ (a middleware recipe; double-submit cookie recommended) | — | — | — | — |
+| **SolidStart** | ✓ for server functions, always on (2.0.6) | `Sec-Fetch-Site` must not be `cross-site`, falling back to `Origin` vs the request host; `Origin: null` is refused | **allowed** | server functions (GET and POST); API routes are not covered | none (docs still suggest a middleware and double-submit cookies) |
 | **Astro** | ✓ `security.checkOrigin` (default true) | `Sec-Fetch-Site`, falling back to `Origin` | not documented | on-demand pages; unsafe methods with form-like or missing content types | `security.allowedDomains` (for `X-Forwarded-Host`) |
 
 **Behavioral differences that matter:** Void compares `Origin` with the request URL's own origin. Behind a proxy that rewrites the host, or on a multi-domain app, there is no allow-list to fix legitimate cross-origin posts. Next.js, React Router, SvelteKit and TanStack Start all have one. Void returns 403 `Cross-origin page actions are not allowed.` (pages/protocol.ts `isSameOriginAction`).

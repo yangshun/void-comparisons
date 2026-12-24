@@ -1,6 +1,6 @@
 # Quick wins
 
-Small changes that close a gap or fix a rough edge, taken from the area comparisons. Several are already half-built in Void's source. Re-checked against [`d00bcf4d`](https://github.com/voidzero-dev/void/commit/d00bcf4d6ac0397a7aa929a4a329c4baad6e165d) (1.18.1 plus 82 commits on `main`, 2026-12-20). Shipped since the last pin: route id and pattern (`useRouter().page`), portable `waitUntil()`, `preserveState` in all four adapters, `c.isPrefetch()`, and `useHead()` after hydration.
+Small changes that close a gap or fix a rough edge, taken from the area comparisons. Several are already half-built in Void's source. Re-checked against [`88e282f3`](https://github.com/voidzero-dev/void/commit/88e282f3d9866927af6e21c485bc31e7b3ce8ca3) (1.20.0, 2026-12-24). Every item below is still open. Shipped since the last pin: `useConfirmLeave()` in all four adapters, and `HTTPException` messages on `_error` in the browser.
 
 ## Already in the engine
 
