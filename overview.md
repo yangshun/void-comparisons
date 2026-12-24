@@ -126,7 +126,7 @@ The clusters below are in suggested order. The reasoning is in the last column o
 
 | Gap | Prevalence | Notes | Area |
 |---|---|---|---|
-| **Visited-page client cache** with back/forward reuse | Common (5) | **Already implemented** as `cacheVisitedPageData` in the navigation engine but not exposed by any adapter plugin. | [5](areas/05-caching.md) |
+| **Visited-page client cache** with back/forward reuse | Common (4) | **Already implemented** as `cacheVisitedPageData` in the navigation engine but not exposed by any adapter plugin. | [5](areas/05-caching.md) |
 | **Automatic fetch memoization** | Common (5) | `requestLocal()` is the public per-request store. There is still no automatic fetch memo like Next.js. | [5](areas/05-caching.md) |
 | **Cross-request data/function cache** | Common (4; 2 stable at runtime) | This is what makes logged-in traffic cheap, because any request with a cookie bypasses Void's page cache. | [5](areas/05-caching.md) |
 | **Pluggable cache provider**, which also brings the page cache to Node/Bun/Deno | Common (3) | Keep Void's safety rules in the core rather than in the provider. | [5](areas/05-caching.md), [13](areas/13-build-deploy.md) |

@@ -6,7 +6,7 @@ Small changes that close a gap or fix a rough edge, taken from the area comparis
 
 ### Expose `cacheVisitedPageData`
 
-Back and forward refetch the page JSON unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers. The navigation engine already keeps a visited-page cache with stale-while-revalidate, and none of the adapter plugins pass the option through. Wiring it on the plugin, reusing the existing `cacheFor` syntax, gives back/forward reuse of visited pages. Prefetch is the only client cache today. Common (5). [Caching](areas/05-caching.md).
+Back and forward refetch the page JSON unless a still-valid prefetch, `clientProps`, or a shallow query/hash entry of the page on screen answers. The navigation engine already keeps a visited-page cache with stale-while-revalidate, and none of the adapter plugins pass the option through. Wiring it on the plugin, reusing the existing `cacheFor` syntax, gives back/forward reuse of visited pages. Prefetch is the only client cache today. Common (4). [Caching](areas/05-caching.md).
 
 ### Await `head()`
 

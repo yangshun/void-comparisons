@@ -24,7 +24,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 |---|---|---|---|
 | In-browser devtools (route, page-data, cache inspection) | Next.js DevTools + Navigation Inspector [CC]; TanStack Router devtools; Nuxt DevTools; SolidStart dev overlay (server-fn inspector); Astro Dev Toolbar (extensible) | Common (5) | Must be UI-library-agnostic (4 adapters) → Astro-style web-component toolbar. Data already exists: page object, `X-Void-Routing`, `x-isr-cache`, bindings, dev email inbox, cron/queue triggers. |
 | Server error-reporting hook | Next.js `onRequestError`; React Router `handleError`; Nuxt Nitro `error` hook; SvelteKit `handleError` (+ TanStack, SolidStart partial) | Common (4) | Server failures already write a structured `void/log` JSON line. Still no app hook. Hook into `app.onError` and the deferred-stream/action error paths; needs `waitUntil` on Workers; must also see masked production errors. |
-| Client error-reporting hook | Next.js `instrumentation-client`; React Router `HydratedRouter onError`; SvelteKit client `handleError` | Common (3) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
+| Client error-reporting hook | React Router `HydratedRouter onError`; TanStack `defaultOnCatch`; Nuxt `vue:error`/`app:error`; SvelteKit client `handleError` | Common (4) | Browser failures already go to `reportError()` with `pageErrorId`. Still no app hook. Lives in shared `navigation-engine.ts` / `client.ts` → covers all adapters. Pair with render-error capture per adapter (React boundaries, Vue `errorCaptured`, etc.). |
 | Instrumentation / OpenTelemetry | Next.js (`register()` + built-in spans), SvelteKit (`tracing.server` + `instrumentation.server.js`), React Router (stable `instrumentations` wrap API); TanStack [exp] recipe | Common (3) | Startup hook must run before app code in workerd and in Node. Span points: rules, middleware, handler/loader, action, render, ISR. Consider React Router's read-only wrap model (can't break requests). |
 | MCP server | Next.js built-in `/_next/mcp` (app-aware); Nuxt and Astro hosted docs MCP; SvelteKit `sv add mcp` | Common (4) | The highest value is a dev-server MCP (errors, logs, routes, bindings, resources, deploy status), which builds on the skills Void already ships. App-aware MCP alone is a Differentiator. |
 | Auto data refresh on server-code edits | React Router Hot Data Revalidation; Next.js Server Component refresh | Differentiator (2) | A dev-only HMR event from the worker environment → client `router.refresh()`; respects `preserveState`. |
@@ -208,7 +208,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 | Framework | Server hook | Payload / context | Client hook |
 |---|---|---|---|
 | **Void** | **None.** Internal `app.onError`: an `HTTPException` returns its own response; anything else writes a structured `void/log` JSON line and shows `_error` or the fallback screen (src `runtime/routing/errors.ts`). Possible workaround: read `c.error` after `await next()` in middleware (Hono behavior; not documented by Void, unverified). | `{ msg, id, origin, status, path, error }` on the server log line | Browser failures go to `reportError()` with `pageErrorId`. Still no app hook. |
-| **Next.js** | `onRequestError(error, request, context)` in `instrumentation.ts` | Covers render, route, action and proxy errors; `renderSource`; `revalidateReason` | `instrumentation-client.ts` |
+| **Next.js** | `onRequestError(error, request, context)` in `instrumentation.ts` | Covers render, route, action and proxy errors; `renderSource`; `revalidateReason` | None. `instrumentation-client.ts` is where an app sets up its own tool (`docs/01-app/03-api-reference/03-file-conventions/instrumentation-client.mdx`) |
 | **React Router** | `handleError` export in `entry.server.tsx` | Error + request args | `onError` on `<HydratedRouter>` |
 | **TanStack** | Partial: custom `src/server.ts` try/catch + `handleStartError` (Sentry example); middleware try/catch | — | `defaultOnCatch` |
 | **Nuxt** | Nitro `error(error, { event })` hook; `defineErrorHandler`; `app:error`/`vue:error` (also during SSR) | event, `tags` (where the error came from) | `app:error`, `vue:error` |
@@ -218,7 +218,7 @@ Local development runs in the real Cloudflare Workers runtime by default, with l
 
 **Void gap:** missing.
 - Server hook: Common (4: Next.js, React Router, Nuxt, SvelteKit; + TanStack and SolidStart partial).
-- Client hook: Common (3: Next.js, React Router, SvelteKit).
+- Client hook: Common (4: React Router, TanStack, Nuxt, SvelteKit).
 
 Design notes:
 - Must see loader, action, middleware, render and deferred-stream errors (deferred rejections are masked in production), and on Workers it must run inside `waitUntil`.
